@@ -54,3 +54,17 @@ def test_builtins_match_whole_words_only():
 
     assert structure_rx.search("1 2 if 3 then")
     assert not structure_rx.search("1 2 iffy 3 nope")
+
+
+def test_output_words_match_whole_words_only():
+    # The output pattern (builtin["patterns"][2]) is the one pattern whose
+    # whole-word guard had no test. `.s` and `emit` are builtins; the `?`
+    # suffix makes `.s?` and `emit?` ordinary user words.
+    repo = _grammar()["repository"]
+    output_rx = re.compile(repo["builtin"]["patterns"][2]["match"])
+
+    for line in (".s", "emit", ".", ".bed", ".pearls", "10 .s", "4 emit"):
+        assert output_rx.search(line), line
+
+    for line in (".s?", "emit?", "10 .s?", "4 emit?"):
+        assert not output_rx.search(line), line
