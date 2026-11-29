@@ -6,14 +6,15 @@ word definitions (`: name ... ;`), structure words and the built-ins listed in
 
 ## Install
 
-From this folder:
+`code --install-extension` needs a packaged `.vsix`, not the source folder. From this folder:
 
 ```sh
-code --install-extension .
+npx --yes @vscode/vsce package
+code --install-extension trawl-language-basics-0.1.0.vsix
 ```
 
 Or open the folder in VS Code and press **F5** to launch an Extension Development Host
-with the grammar active.
+with the grammar active; no packaging needed for that route.
 
 ## A quirk from the spec
 

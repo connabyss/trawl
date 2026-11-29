@@ -14,11 +14,16 @@
   "repository": {
     "text-line": {
       "name": "meta.trawl.text-line",
-      "match": "^.*\\.\"[^\"\\n]*\".*$",
+      "match": "^.*\\.\".*$",
       "captures": {
         "0": {
           "patterns": [
-            { "include": "#text" }
+            { "include": "#text" },
+            { "include": "#definition" },
+            { "include": "#number" },
+            { "include": "#structure" },
+            { "include": "#structure-mark" },
+            { "include": "#builtin" }
           ]
         }
       }
@@ -45,7 +50,7 @@
     },
     "structure": {
       "name": "keyword.control.trawl",
-      "match": "(?<![\\w-])(if|else|then|use|pearl|sweep)(?![\\w-])"
+      "match": "(?<!\\S)(if|else|then|use|pearl|sweep)(?!\\S)"
     },
     "structure-mark": {
       "name": "punctuation.definition.trawl",
@@ -55,7 +60,7 @@
       "patterns": [
         {
           "name": "support.function.trawl",
-          "match": "(?<![\\w-])(dup|drop|swap|over|rot|fold|depth|bury|dig|drain|digsum|altsum|power|prime|spf|factorings|echo|hush|wave|want|more|aim|worlds)(?![\\w-])"
+          "match": "(?<!\\S)(dup|drop|swap|over|rot|fold|depth|bury|dig|drain|digsum|altsum|power|prime|spf|factorings|echo|hush|wave|want|more|aim|worlds)(?!\\S)"
         },
         {
           "name": "keyword.operator.trawl",
@@ -63,7 +68,7 @@
         },
         {
           "name": "support.function.output.trawl",
-          "match": "(?<![\\w-])(\\.s|\\.bed|\\.pearls|emit|\\.)(?![\\w-])"
+          "match": "(?<!\\S)(\\.s|\\.bed|\\.pearls|emit|\\.)(?!\\S)"
         }
       ]
     }
