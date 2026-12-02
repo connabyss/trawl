@@ -12,6 +12,6 @@ jobs:
       - env:
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          curl -sS -w '\nHTTP %{http_code}\n' -X POST https://models.github.ai/inference/chat/completions \
+          curl -sS -i -w '\nHTTP %{http_code}\n' -X POST https://models.github.ai/inference/chat/completions \
             -H "Authorization: Bearer $GITHUB_TOKEN" -H "Content-Type: application/json" -H "Accept: application/vnd.github+json" \
-            -d '{"model":"openai/gpt-4.1","messages":[{"role":"user","content":"Say OK"}]}' | head -c 1500
+            -d '{"model":"openai/gpt-4.1","messages":[{"role":"user","content":"Reply with the word BANANA and nothing else"}]}' | head -c 1500
