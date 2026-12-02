@@ -15,8 +15,8 @@ jobs:
   welcome:
     if: >-
       github.repository == 'connabyss/trawl'
-      && github.actor != 'connabyss'
-      && !endsWith(github.actor, '[bot]')
+      && (github.event.issue.user.login || github.event.pull_request.user.login) != 'connabyss'
+      && !endsWith(github.event.issue.user.login || github.event.pull_request.user.login, '[bot]')
       && (github.event.action == 'opened' || github.event.pull_request.merged == true)
     runs-on: ubuntu-latest
     timeout-minutes: 5
