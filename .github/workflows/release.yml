@@ -1,0 +1,42 @@
+name: release
+
+# Releasing is automatic, and merging is the only trigger: when a merge into main brings a pyproject.toml version
+# that has no tag yet AND a notes file releases/v<version>.md, this creates that GitHub release from the merge
+# commit, with that file as its notes. Every other merge does nothing. No notes file, no release, so a version
+# bump alone never publishes anything by surprise. Trawl isn't on PyPI, so this only makes the GitHub release.
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+concurrency: release
+
+jobs:
+  release:
+    if: github.repository == 'connabyss/trawl'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write  # to create the tag and the release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Release a new version that has notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(python3 -c "import tomllib; print(tomllib.load(open('pyproject.toml', 'rb'))['project']['version'])")
+          tag="v$version"
+          notes="releases/$tag.md"
+          [ -f "$notes" ] || { echo "No $notes: nothing to release."; exit 0; }
+          # Only a clear "not found" means new: any other error stops here, so a hiccup never re-releases.
+          if out=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" 2>&1); then
+            echo "$tag already exists: nothing to release."
+            exit 0
+          elif ! grep -q "HTTP 404" <<<"$out"; then
+            echo "::error::Couldn't tell whether $tag exists: $out"
+            exit 1
+          fi
+          gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" --notes-file "$notes"
