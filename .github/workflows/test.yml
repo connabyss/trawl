@@ -25,7 +25,10 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install -e .[test]
+      # Test tools pinned by hash (OpenSSF Scorecard: Pinned-Dependencies); trawl itself has no dependencies.
+      - run: |
+          python -m pip install --require-hashes -r .github/requirements/test.txt
+          python -m pip install --no-deps -e .
       # -n auto: the same tests, spread over every core the runner has (pytest-xdist)
       - run: python -m pytest -q --all -n auto
   playground:
@@ -58,7 +61,7 @@ jobs:
         with:
           node-version: "22"
       - if: steps.changed.outputs.browser == 'yes'
-        run: npm install
+        run: npm ci  # exact versions from package-lock.json
         working-directory: tests/playground
       - if: steps.changed.outputs.browser == 'yes'
         run: npx playwright install --with-deps chromium

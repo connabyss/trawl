@@ -3,7 +3,7 @@
 # It keeps the GitHub Actions in .github/workflows and the playground test's Playwright up to date.
 # Quiet on purpose: once a week, and each kind's updates come together in one pull request.
 # Security fixes (turned on in Settings > Advanced Security) still come as soon as they're out.
-# Trawl itself has no runtime dependencies, so there is no pip entry.
+# Trawl itself has no runtime dependencies; the pip entry only keeps the hash-pinned CI test tools fresh.
 version: 2
 updates:
   - package-ecosystem: github-actions
@@ -41,3 +41,17 @@ updates:
       playground-tests-major:   # breaking versions come in their own PR: review it by hand, don't auto-merge
         patterns: ["*"]
         update-types: ["major"]
+
+  - package-ecosystem: pip
+    directory: "/.github/requirements"  # the hash-pinned test tools CI installs (pytest, pytest-xdist, hypothesis)
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: America/New_York
+    open-pull-requests-limit: 1
+    commit-message:
+      prefix: "ci"
+    groups:
+      ci-tools:
+        patterns: ["*"]
