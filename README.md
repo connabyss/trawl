@@ -4,6 +4,7 @@
 
 [![Tests](https://img.shields.io/github/actions/workflow/status/connabyss/trawl/test.yml?branch=main&label=tests)](https://github.com/connabyss/trawl/actions/workflows/test.yml)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/connabyss/trawl?label=openssf%20scorecard)](https://scorecard.dev/viewer/?uri=github.com/connabyss/trawl)
+[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17427/badge)](https://www.bestpractices.dev/en/projects/17427)
 
 **A small language for searching for patterns in the integers.** Iterate a rule, watch where it
 goes, find the loops, search for the first number with a property. Every number is an exact
