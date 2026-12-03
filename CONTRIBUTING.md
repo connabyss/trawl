@@ -13,12 +13,13 @@ Never opened a pull request before? This is the whole trip, start to finish.
    ```
    git clone https://github.com/YOUR-NAME/trawl && cd trawl
    git switch -c my-example
-   pip install -e .[test]
+   pip install -e '.[test]'
    ```
 3. **Make the change.** The issue says which files to touch and what "done" looks like. Try your program with
-   `trawl run yours.trawl`, and with `trawl fast yours.trawl` if you have gcc or clang: both must print the same.
-4. **Check it.** `python -m pytest` should pass. Changed an example or a library? Run `python playground/build.py`
-   and commit `playground/index.html` too.
+   `trawl run yours.trawl` and with `trawl fast yours.trawl` (which needs gcc or clang): both must print the same.
+4. **Check it.** `python -m pytest` should pass, and run `python -m pytest --all` once before you open the PR.
+   Changed the interpreter, an example or a library? Run `python playground/build.py` and commit
+   `playground/index.html` too.
 5. **Push and open the PR.**
    ```
    git add -A && git commit -m "feat(examples): Armstrong numbers"
