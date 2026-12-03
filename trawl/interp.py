@@ -12,7 +12,7 @@ import sys
 if hasattr(sys, "set_int_max_str_digits"):
     sys.set_int_max_str_digits(0)  # Trawl numbers can have any number of digits
 
-from .lang import (Def, If, Loop, Num, PearlDecl, Program, Sweep, Text, TrawlError, WANTS, Word,
+from .lang import (Def, If, Loop, Num, PearlDecl, Sweep, Text, TrawlError, Word,
                    parse, shown, suggest)
 
 

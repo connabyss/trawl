@@ -29,6 +29,9 @@ jobs:
       - run: |
           python -m pip install --require-hashes -r .github/requirements/test.txt
           python -m pip install --no-deps -e .
+      # A linter that catches real mistakes (unused or undefined names, syntax Python 3.10 can't read), not style.
+      - if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        run: ruff check .
       # -n auto: the same tests, spread over every core the runner has (pytest-xdist)
       - run: python -m pytest -q --all -n auto
   playground:

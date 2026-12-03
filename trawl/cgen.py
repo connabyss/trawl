@@ -8,13 +8,12 @@ native build prints exactly what the reference interpreter prints.
 """
 import hashlib
 import os
-import re
 import shutil
 import subprocess
 import sys
 import tempfile
 
-from .lang import (Def, If, Loop, Num, PearlDecl, Program, Sweep, Text, TrawlError, WANTS, Word,
+from .lang import (Def, If, Loop, Num, PearlDecl, Sweep, Text, TrawlError, Word,
                    BUILTINS, YOURS_WINS, shown, special_hint, suggest, where)
 
 RUNTIME = os.path.join(os.path.dirname(os.path.abspath(__file__)), "runtime")
@@ -447,7 +446,7 @@ class Gen:
         f.flush()
         msg = f"{where(node.tok)}: nobody in the sea knows the word `{shown(t)}` yet, so `sweep` can't run it."
         if t not in self.by_name:
-            f.emit(f"if (sp < 2) rt_underflow(\"sweep\", 2);")
+            f.emit("if (sp < 2) rt_underflow(\"sweep\", 2);")
             f.emit(f"rt_die(\"%s\", {c_string(msg)});")
             return
         f.spill()
