@@ -2,6 +2,35 @@
 
 Thanks for wanting to help. Small, careful changes are the most welcome kind.
 
+## Your first PR in 10 minutes
+
+Never opened a pull request before? This is the whole trip, start to finish.
+
+1. **Pick an issue.** Open the [good first issues](https://github.com/connabyss/trawl/labels/good%20first%20issue)
+   and choose one nobody has claimed. Comment "I'll take this" so nobody else starts it. We'll assign it to you.
+   The example programs (happy numbers, Armstrong numbers, amicable pairs) are the gentlest start.
+2. **Fork and clone.** Press **Fork** on GitHub, then:
+   ```
+   git clone https://github.com/YOUR-NAME/trawl && cd trawl
+   git switch -c my-example
+   pip install -e .[test]
+   ```
+3. **Make the change.** The issue says which files to touch and what "done" looks like. Try your program with
+   `trawl run yours.trawl`, and with `trawl fast yours.trawl` if you have gcc or clang: both must print the same.
+4. **Check it.** `python -m pytest` should pass. Changed an example or a library? Run `python playground/build.py`
+   and commit `playground/index.html` too.
+5. **Push and open the PR.**
+   ```
+   git add -A && git commit -m "feat(examples): Armstrong numbers"
+   git push -u origin my-example
+   ```
+   GitHub prints a link to open the pull request. Write `Fixes #123` in it.
+6. **What happens next.** CI runs on Linux, macOS and Windows, and a review bot (CodeRabbit) leaves comments
+   within a few minutes. Fix what's real or reply saying why not. A maintainer answers within a day, and once
+   it's green and the comments are handled, we squash-merge it.
+
+Stuck at any step? Say so on the issue. That's normal, and we'll help you finish.
+
 ## Ways to help
 
 - **Engines that disagree.** A program where `trawl run` and `trawl fast` print different things is a bug. Open
