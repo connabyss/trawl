@@ -13,6 +13,14 @@ Please tell us about one privately first, not in a public issue.
 Say what you ran, what happened, and which commit you're on. A small `.trawl` program that shows it helps most.
 You'll get an answer within a week, and credit in the fix if you'd like it.
 
+## What happens after you report
+
+1. Within 7 days: we confirm we got it and say whether we can reproduce the vulnerability.
+2. Within 30 days: a fix on `main`, or a plain reason why it needs longer.
+3. Then we disclose it: a GitHub security advisory that says what was wrong, who was affected and which commit
+   fixed it, with your name if you want it. Please keep the details private until that advisory is out, or 90
+   days after your report, whichever comes first.
+
 ## Which versions get fixes
 
 Only the newest code on `main`.
