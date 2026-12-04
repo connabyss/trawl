@@ -44,24 +44,28 @@ jobs:
           echo "seed=$seed" >> "$GITHUB_OUTPUT"
           set -o pipefail
           python tests/fuzz.py "$secs" "$seed" 2>&1 | tee fuzz.log
-      - name: coverage-guided (Atheris)
+      - name: install Atheris
+        id: install
         if: ${{ !cancelled() }}
+        run: python -m pip install --require-hashes --no-deps -r .github/requirements/atheris.txt
+      - name: coverage-guided (Atheris)
+        id: atheris
+        if: ${{ !cancelled() && steps.install.outcome == 'success' }}
         shell: bash
         run: |
-          python -m pip install --require-hashes --no-deps -r .github/requirements/atheris.txt
           secs=${{ github.event_name == 'pull_request' && 60 || 600 }}
           set -o pipefail
           python tests/fuzz_atheris.py -max_total_time="$secs" -print_final_stats=1 2>&1 | tail -80 | tee atheris.log
       - name: keep the input that broke it
-        if: failure()
+        if: ${{ always() && steps.atheris.outcome == 'failure' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: atheris-finds
           path: crash-*
           if-no-files-found: ignore
           retention-days: 30
-      - name: open one issue for the find
-        if: failure() && github.event_name != 'pull_request'
+      - name: open one issue for the find  # only for a real find: a failed install opens nothing
+        if: ${{ always() && github.event_name != 'pull_request' && (steps.hunt.outcome == 'failure' || steps.atheris.outcome == 'failure') }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
