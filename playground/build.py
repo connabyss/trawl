@@ -39,6 +39,10 @@ EXAMPLES = [
      "Numbers go on a stack and words use them up: 12 sq means 12 times 12. Numbers never overflow, and "
      "digits work in any base.",
      "push the power up to 1000 and see how big the number gets."),
+    ("amicable", "Amicable pairs",
+     "Add up a number's divisors, leaving out the number itself: 220 gives 284, and 284 gives 220 back. "
+     "This hunt finds every such pair below 10,000.",
+     "raise 10000 in the code. Which pair comes next?"),
     ("rivers", "Digit rivers",
      "Start at 1. Each stop adds the square of its digit sum: 1, 2, 6, 42, 78... Where does the river go?",
      "start the river somewhere else and see if it joins the same path."),

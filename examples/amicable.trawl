@@ -1,0 +1,21 @@
+# Amicable pairs. The proper divisors of a number are all its divisors except
+# itself. Two different numbers are amicable when each is the sum of the other's
+# proper divisors, like 220 and 284.
+# This prints every pair below 10000, smaller number first. Perfect numbers such
+# as 6 are their own partner, so they don't count.
+use numbers
+
+: partner dup sigma swap - ;
+
+: check
+  dup dup partner < if
+    dup dup partner partner = if
+      dup . dup partner . cr
+    then
+  then
+  drop ;
+
+2 1 [ drop
+    dup check
+    1 + dup 10000 <
+] drop drop
