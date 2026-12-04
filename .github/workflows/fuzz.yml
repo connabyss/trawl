@@ -52,6 +52,14 @@ jobs:
           secs=${{ github.event_name == 'pull_request' && 60 || 600 }}
           set -o pipefail
           python tests/fuzz_atheris.py -max_total_time="$secs" -print_final_stats=1 2>&1 | tail -80 | tee atheris.log
+      - name: keep the input that broke it
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: atheris-finds
+          path: crash-*
+          if-no-files-found: ignore
+          retention-days: 30
       - name: open one issue for the find
         if: failure() && github.event_name != 'pull_request'
         env:
@@ -64,6 +72,6 @@ jobs:
           gh label create fuzz --repo "$REPO" --color d93f0b --description "Found by the weekly fuzz run" 2>/dev/null || true
           if [ "$(gh issue list --repo "$REPO" --label fuzz --state open --json number --jq length)" != "0" ]; then
             echo "a fuzz issue is already open: not opening another"; exit 0; fi
-          { echo "The weekly fuzz run found something (seed $SEED). Run: $RUN"; echo; echo '```'; tail -60 fuzz.log; echo '```'; echo; echo '```'; tail -40 atheris.log 2>/dev/null; echo '```'; echo;
-            echo "Rerun locally: \`python tests/fuzz.py 900 $SEED\`, or for an Atheris find \`pip install atheris\` then \`python tests/fuzz_atheris.py <crash file>\`"; } > body.md
+          { echo "The weekly fuzz run found something (seed $SEED). Run: $RUN"; echo; echo '```'; tail -60 fuzz.log; echo '```'; echo; if [ -s atheris.log ]; then echo '```'; tail -40 atheris.log; echo '```'; echo; fi;
+            echo "Rerun locally: \`python tests/fuzz.py 900 $SEED\`, or for an Atheris find download the run's atheris-finds artifact, \`pip install atheris\`, then \`python tests/fuzz_atheris.py crash-<id>\`"; } > body.md
           gh issue create --repo "$REPO" --label fuzz --title "fuzz: weekly run found a problem (seed $SEED)" --body-file body.md

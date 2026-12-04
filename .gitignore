@@ -6,3 +6,10 @@ dist/
 .pytest_cache/
 *.exe
 /examples/*.c
+
+# libFuzzer output from tests/fuzz_atheris.py
+crash-*
+slow-unit-*
+timeout-*
+oom-*
+leak-*
