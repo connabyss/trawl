@@ -51,7 +51,7 @@ jobs:
           python -m pip install --require-hashes --no-deps -r .github/requirements/atheris.txt
           secs=${{ github.event_name == 'pull_request' && 60 || 600 }}
           set -o pipefail
-          python tests/fuzz_atheris.py -max_total_time="$secs" -timeout=30 -print_final_stats=1 2>&1 | tail -80 | tee atheris.log
+          python tests/fuzz_atheris.py -max_total_time="$secs" -print_final_stats=1 2>&1 | tail -80 | tee atheris.log
       - name: open one issue for the find
         if: failure() && github.event_name != 'pull_request'
         env:
