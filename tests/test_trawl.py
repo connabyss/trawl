@@ -622,7 +622,7 @@ def test_old_tide_program_interpreter(prog):
 
 # ---------------------------------------------------------------- examples
 
-QUICK_EXAMPLES = ["hello", "whirlpools", "reef", "queens", "route", "pearls", "kaprekar", "amicable"]
+QUICK_EXAMPLES = ["hello", "whirlpools", "reef", "queens", "route", "pearls", "kaprekar", "amicable", "happy"]
 
 
 @needs_cc
@@ -631,6 +631,18 @@ def test_example_same_on_both_engines(native, name):
     path = ROOT / "examples" / f"{name}.trawl"
     src = path.read_text(encoding="utf-8")
     assert native(src, str(path)) == interp(src, str(path))
+
+
+@needs_cc
+def test_happy_numbers_match_oeis_on_both_engines(native) -> None:
+    """Issue #82: the happy numbers up to 100, in order, on both engines."""
+    path = ROOT / "examples" / "happy.trawl"
+    src = path.read_text(encoding="utf-8")
+    expected = (
+        "1 7 10 13 19 23 28 31 32 44 49 68 70 79 82 86 91 94 97 100 \n"
+    )
+    assert interp(src, str(path)) == expected
+    assert native(src, str(path)) == expected
 
 
 @needs_cc

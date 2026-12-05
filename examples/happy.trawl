@@ -1,0 +1,37 @@
+# Happy numbers. Replace a number by the sum of the squares of its digits and
+# repeat: 7 -> 49 -> 97 -> 130 -> 10 -> 1 is happy. If the chain reaches 4 it
+# loops forever (4 -> 16 -> 37 -> 58 -> 89 -> 145 -> 42 -> 20 -> 4), so it is
+# unhappy. This prints every happy number up to 100, in order.
+
+# next n: sum of the squares of the digits of n. Cell 1 holds the remaining
+# digits while cell 2 accumulates the total.
+: next
+  1 bury
+  0 2 bury
+  1 [ drop
+    1 dig 10 % dup * 2 dig + 2 bury
+    1 dig 10 / 1 bury
+    1 dig 0 >
+  ] drop
+  2 dig ;
+
+# happy n: 1 when the chain reaches 1, 0 when it reaches 4.
+: happy
+  dup 1 = if
+    drop 1
+  else
+    dup 4 = if
+      drop 0
+    else
+      next happy
+    then
+  then ;
+
+# Walk 1..100 using cell 3 for the candidate; the print word emits each
+# happy number followed by a space.
+1 3 bury
+1 [ drop
+  3 dig happy if 3 dig . then
+  3 dig 1 + 3 bury
+  3 dig 100 > if 0 else 1 then
+] drop
