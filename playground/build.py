@@ -43,6 +43,10 @@ EXAMPLES = [
      "Add up a number's divisors, leaving out the number itself: 220 gives 284, and 284 gives 220 back. "
      "This hunt finds every such pair below 10,000.",
      "raise 10000 in the code. Which pair comes next?"),
+    ("armstrong", "Armstrong numbers",
+     "Raise each digit to the power of how many digits there are, and add: 153 = 1 + 125 + 27 gives 153 back. "
+     "This hunt finds every such number below 100,000.",
+     "add 6 block to the last line. How many 6-digit ones are there?"),
     ("rivers", "Digit rivers",
      "Start at 1. Each stop adds the square of its digit sum: 1, 2, 6, 42, 78... Where does the river go?",
      "start the river somewhere else and see if it joins the same path."),

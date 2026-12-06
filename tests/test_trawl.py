@@ -628,7 +628,7 @@ def test_old_tide_program_interpreter(prog):
 
 # ---------------------------------------------------------------- examples
 
-QUICK_EXAMPLES = ["hello", "whirlpools", "reef", "queens", "route", "pearls", "kaprekar", "amicable"]
+QUICK_EXAMPLES = ["hello", "whirlpools", "reef", "queens", "route", "pearls", "kaprekar", "amicable", "armstrong"]
 
 
 @needs_cc
@@ -992,6 +992,17 @@ def test_kaprekar_steps_match_python_for_every_4_digit_number(engine):
     got = [int(x) for x in engine(src, str(KAPREKAR)).splitlines()[-1].split()]
     want = [len(kaprekar_route(n)) - 1 for n in range(1000, 10000) if n % 1111]
     assert got == want
+
+
+
+ARMSTRONG = ROOT / "examples" / "armstrong.trawl"
+
+
+def test_armstrong_example(engine):
+    out = engine(ARMSTRONG.read_text(encoding="utf-8"), str(ARMSTRONG))
+    want = [n for n in range(1, 100000) if n == sum(int(d) ** len(str(n)) for d in str(n))]
+    assert want == [1, 2, 3, 4, 5, 6, 7, 8, 9, 153, 370, 371, 407, 1634, 8208, 9474, 54748, 92727, 93084]
+    assert out == " ".join(map(str, want)) + " \n"
 
 
 @needs_cc
