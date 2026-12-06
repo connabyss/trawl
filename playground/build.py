@@ -47,6 +47,10 @@ EXAMPLES = [
      "Replace a number with the sum of the squares of its digits and repeat. Reach 1 and it's happy; "
      "otherwise it gets stuck in a loop through 4.",
      "raise 101 in the code to find more happy numbers."),
+    ("armstrong", "Armstrong numbers",
+     "Raise each digit to the power of how many digits there are, and add: 153 = 1 + 125 + 27 gives 153 back. "
+     "This hunt finds every such number below 100,000.",
+     "add 6 block to the last line. How many 6-digit ones are there?"),
     ("rivers", "Digit rivers",
      "Start at 1. Each stop adds the square of its digit sum: 1, 2, 6, 42, 78... Where does the river go?",
      "start the river somewhere else and see if it joins the same path."),

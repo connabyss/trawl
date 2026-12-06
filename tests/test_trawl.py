@@ -264,6 +264,12 @@ def test_step_limit():
         interp("1 [ dup 1 + swap drop ]", max_steps=10_000)
 
 
+def test_stuck_proof_finds_old_state_after_history_fills():
+    # Run beyond the history cap and then return to the original stack.
+    with pytest.raises(TrawlError, match="the tide is stuck"):
+        interp("0 1 [ drop 1 + dup 50002 = if drop 0 then 1 ]", max_steps=600_000)
+
+
 # An empty loop over a big stack is too big for the stuck proof and ran no steps, so it
 # hung forever instead of hitting the step limit (round 5 cold read).
 @pytest.mark.parametrize("src", ["1 " * 300 + "[ ]", "1 300 [ dup dup bury 1 - ] drop 1 [ ]"])
@@ -622,7 +628,7 @@ def test_old_tide_program_interpreter(prog):
 
 # ---------------------------------------------------------------- examples
 
-QUICK_EXAMPLES = ["hello", "whirlpools", "reef", "queens", "route", "pearls", "kaprekar", "amicable", "happy"]
+QUICK_EXAMPLES = ["hello", "whirlpools", "reef", "queens", "route", "pearls", "kaprekar", "amicable", "armstrong", "palprimes", "happy"]
 
 
 @needs_cc
@@ -986,6 +992,26 @@ def test_kaprekar_steps_match_python_for_every_4_digit_number(engine):
     got = [int(x) for x in engine(src, str(KAPREKAR)).splitlines()[-1].split()]
     want = [len(kaprekar_route(n)) - 1 for n in range(1000, 10000) if n % 1111]
     assert got == want
+
+
+
+ARMSTRONG = ROOT / "examples" / "armstrong.trawl"
+
+
+def test_armstrong_example(engine):
+    out = engine(ARMSTRONG.read_text(encoding="utf-8"), str(ARMSTRONG))
+    want = [n for n in range(1, 100000) if n == sum(int(d) ** len(str(n)) for d in str(n))]
+    assert want == [1, 2, 3, 4, 5, 6, 7, 8, 9, 153, 370, 371, 407, 1634, 8208, 9474, 54748, 92727, 93084]
+    assert out == " ".join(map(str, want)) + " \n"
+
+
+PALPRIMES = ROOT / "examples" / "palprimes.trawl"
+
+
+def test_palprimes_example(engine):
+    out = engine(PALPRIMES.read_text(encoding="utf-8"), str(PALPRIMES))
+    want = [2, 3, 5, 7, 11, 101, 131, 151, 181, 191, 313, 353, 373, 383, 727, 757, 787, 797, 919, 929]
+    assert out == " ".join(map(str, want)) + " \n"
 
 
 @needs_cc

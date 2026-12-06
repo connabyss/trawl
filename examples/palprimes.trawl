@@ -1,0 +1,12 @@
+# Palindromic primes below 1000. A prime that reads the same forwards and
+# backwards, like 131, 727, or 919. After 11, no palindromic prime has an even
+# number of digits because every even-digit palindrome is divisible by 11.
+# Bonus: there are 113 palindromic primes below 100,000.
+use numbers
+
+: pal? dup 10 reverse = ;
+
+2 1 [ drop
+    dup pal? if dup prime if dup . then then
+    1 + dup 1000 <
+] drop drop

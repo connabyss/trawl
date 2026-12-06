@@ -1,0 +1,26 @@
+# Armstrong numbers (also called narcissistic numbers). Count the digits of a
+# number, raise each digit to that many, and add them up. An Armstrong number
+# gets itself back:
+#   153  = 1^3 + 5^3 + 3^3       = 1 + 125 + 27
+#   1634 = 1^4 + 6^4 + 3^4 + 4^4 = 1 + 1296 + 81 + 256
+# This prints all of them below 100000. There are only 88 in base 10, and the
+# biggest has 39 digits: past that, a number's digits can't keep up with its size.
+use stdlib
+
+# dpow x k: each digit of x to the power k, added up. Cell -1 holds k.
+# The loop takes the last digit off x until x is 0.
+: dpow -1 bury 0 swap
+  [ dup 10 % -1 dig power rot + swap 10 / ] drop ;
+
+# block k: print the Armstrong numbers with exactly k digits, from 10^(k-1) up
+# to 10^k - 1. Every number in the block has k digits, so k is worked out once
+# here instead of counted again for each number (that halves the run time).
+# Cell -2 holds k and cell -3 holds 10^k, where the block ends.
+: block -2 bury 10 -2 dig power -3 bury
+  10 -2 dig 1 - power
+  1 [ drop
+    dup dup -2 dig dpow = if dup . then
+    1 + dup -3 dig <
+  ] drop drop ;
+
+1 block 2 block 3 block 4 block 5 block

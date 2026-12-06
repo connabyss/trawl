@@ -82,7 +82,23 @@ class Sea:
             if k is Num:
                 st.append(node.value)
             elif k is Word:
-                self.word(node)
+                # Common built-ins can operate directly on the stack. Let word()
+                # handle underflow so errors stay identical to the general path.
+                t = node.name
+                if t == "drop" and st:
+                    st.pop()
+                elif t == "dup" and st:
+                    st.append(st[-1])
+                elif t == "+" and len(st) >= 2:
+                    b = st.pop()
+                    st[-1] += b
+                elif t == "<" and len(st) >= 2:
+                    b = st.pop()
+                    st[-1] = int(st[-1] < b)
+                elif t == "dig" and st:
+                    st[-1] = self.bed.get(st[-1], 0)
+                else:
+                    self.word(node)
             elif k is Loop:
                 self.loop(node)
             elif k is If:
@@ -105,7 +121,10 @@ class Sea:
                 self.sweep(node)
 
     def loop(self, node):
+        # Index by stack first. Once the history is full, an unfamiliar
+        # stack cannot match anything, so the other state needn't be copied.
         seen = set()
+        saved_stacks = None
         st = self.stack
         while st and st[-1] != 0:
             # Each pass is a step, so even an empty loop `[ ]` runs into the step limit.
@@ -118,12 +137,16 @@ class Sea:
             # guess tape, so both go in too (a loop that calls them never repeats a picture,
             # and the step limit stops it instead of a wrong proof).
             if len(st) + len(self.bed) + len(self.echoes) <= 256:
-                sea = (tuple(st), self.defined, tuple(sorted(self.bed.items())),
-                       self.echo_n, tuple(sorted(self.echoes.items())), self.pos)
-                if sea in seen:
-                    raise TrawlError(f"the tide is stuck: this loop came back to the exact same sea {list(st)}, so it can never end")
-                if len(seen) < 50_000:
-                    seen.add(sea)
+                stack = tuple(st)
+                if saved_stacks is None or stack in saved_stacks:
+                    state = (stack, self.defined, tuple(sorted(self.bed.items())),
+                             self.echo_n, tuple(sorted(self.echoes.items())), self.pos)
+                    if state in seen:
+                        raise TrawlError(f"the tide is stuck: this loop came back to the exact same sea {list(st)}, so it can never end")
+                    if saved_stacks is None:
+                        seen.add(state)
+                        if len(seen) == 50_000:
+                            saved_stacks = {snapshot[0] for snapshot in seen}
             self.exec(node.body)
 
     def sweep(self, node):
