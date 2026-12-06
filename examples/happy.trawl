@@ -1,0 +1,31 @@
+# Happy numbers. Take a number and replace it with the sum of the squares of
+# its digits, then repeat. If you reach 1, the number is happy. If not, it ends
+# up in a loop through 4, so we stop when we hit 1 or 4.
+#   7 -> 49 -> 97 -> 130 -> 10 -> 1   happy
+#   4 -> 16 -> 37 -> 58 -> 89 -> 145 -> 42 -> 20 -> 4   stuck in a loop
+# This prints the happy numbers from 1 to 100.
+use stdlib
+
+# sqsum n: the sum of the squares of the digits of n.
+: sqsum
+  1 bury
+  0 2 bury
+  1 [ drop
+    2 dig  1 dig 10 % sq  +  2 bury
+    1 dig 10 / 1 bury
+    1 dig 0 >
+  ] drop
+  2 dig ;
+
+# going n: leaves n, and 1 if n is neither 1 nor 4.
+: going dup 1 = 0 = over 4 = 0 =  * ;
+
+# happy n: 1 if n is happy, 0 if not.
+: happy
+  going [ drop sqsum going ] drop
+  1 = ;
+
+1 1 [ drop
+    dup happy if dup . then
+    1 + dup 101 <
+] drop drop cr

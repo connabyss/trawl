@@ -43,6 +43,10 @@ EXAMPLES = [
      "Add up a number's divisors, leaving out the number itself: 220 gives 284, and 284 gives 220 back. "
      "This hunt finds every such pair below 10,000.",
      "raise 10000 in the code. Which pair comes next?"),
+    ("happy", "Happy numbers",
+     "Replace a number with the sum of the squares of its digits and repeat. Reach 1 and it's happy; "
+     "otherwise it gets stuck in a loop through 4.",
+     "raise 101 in the code to find more happy numbers."),
     ("rivers", "Digit rivers",
      "Start at 1. Each stop adds the square of its digit sum: 1, 2, 6, 42, 78... Where does the river go?",
      "start the river somewhere else and see if it joins the same path."),
