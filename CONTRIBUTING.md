@@ -31,6 +31,8 @@ Never opened a pull request before? This is the whole trip, start to finish.
    it's green and the comments are handled, we squash-merge it.
 
 Stuck at any step? Say so on the issue. That's normal, and we'll help you finish.
+Not sure how to write something in Trawl? Comment `/trawl` followed by your question, and the Trawl bot (a local model,
+not a person, and it can be wrong) answers with a program it ran in real Trawl, plus what it printed.
 
 ## Ways to help
 
