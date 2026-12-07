@@ -1,0 +1,14 @@
+# Perfect numbers. A number is perfect when its proper divisors (all its
+# divisors except itself) add up to it: 6 = 1 + 2 + 3, and 28 = 1 + 2 + 4 + 7 + 14.
+# sigma adds up all the divisors, the number itself too, so n is perfect
+# exactly when sigma n is 2 times n.
+# This prints every perfect number below 10000. Nobody knows yet whether an odd
+# one exists.
+use numbers
+
+: perfect dup sigma swap 2 * = ;
+
+2 1 [ drop
+    dup perfect if dup . then
+    1 + dup 10000 <
+] drop drop cr

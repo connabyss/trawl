@@ -43,6 +43,10 @@ EXAMPLES = [
      "Add up a number's divisors, leaving out the number itself: 220 gives 284, and 284 gives 220 back. "
      "This hunt finds every such pair below 10,000.",
      "raise 10000 in the code. Which pair comes next?"),
+    ("perfect", "Perfect numbers",
+     "Add up a number's divisors, leaving out the number itself: 6 = 1 + 2 + 3 gives 6 back. "
+     "This hunt finds every such number below 10,000. Nobody knows if an odd one exists.",
+     "raise 10000 in the code. The next one is 33,550,336, so it takes a while."),
     ("happy", "Happy numbers",
      "Replace a number with the sum of the squares of its digits and repeat. Reach 1 and it's happy; "
      "otherwise it gets stuck in a loop through 4.",
