@@ -1,0 +1,8 @@
+{
+  "repo": "connabyss/trawl",
+  "screen": [1280, 800],
+  "payoffs": [
+    {"text": "A small language for searching for patterns in the integers."},
+    {"image": "search.svg"}
+  ]
+}

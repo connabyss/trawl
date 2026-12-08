@@ -11,8 +11,7 @@
 ## 30초 만에 해 보기
 
 ```
-git clone https://github.com/connabyss/trawl && cd trawl
-pip install .
+pip install trawl-lang
 ```
 
 아래 내용을 `rivers.trawl`로 저장하세요. 규칙 x -> x + (x의 각 자릿수의 합)^2 를 따라갑니다.

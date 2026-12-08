@@ -172,3 +172,11 @@ def test_extension_manifest_is_publishable():
     assert pkg["contributes"]["grammars"][0]["scopeName"] == _grammar()["scopeName"]
     for rel in (pkg["icon"], pkg["contributes"]["grammars"][0]["path"], pkg["contributes"]["languages"][0]["configuration"], "LICENSE"):
         assert (folder / rel).is_file(), rel
+
+
+def test_devcontainer_installs_the_published_extension():
+    # The Codespaces button in the README builds this; a rename of the extension must not quietly break it.
+    root = GRAMMAR.parents[3]
+    dc = json.loads((root / ".devcontainer" / "devcontainer.json").read_text(encoding="utf-8"))
+    pkg = json.loads((GRAMMAR.parents[1] / "package.json").read_text(encoding="utf-8"))
+    assert dc["customizations"]["vscode"]["extensions"] == [f'{pkg["publisher"]}.{pkg["name"]}']

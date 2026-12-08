@@ -12,8 +12,7 @@ Một trình biên dịch gốc (qua C) giúp các cuộc tìm kiếm dài chạ
 ## Thử trong 30 giây
 
 ```
-git clone https://github.com/connabyss/trawl && cd trawl
-pip install .
+pip install trawl-lang
 ```
 
 Lưu đoạn này thành `rivers.trawl`. Nó đi theo quy tắc x -> x + (tổng các chữ số của x)^2:
