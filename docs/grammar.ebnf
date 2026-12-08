@@ -83,8 +83,12 @@ built in     = "+" | "-" | "*" | "/" | "%" | "=" | "<" | ">"
              | "wave" | "want" | "more" | "aim" | "worlds"
              | structure ;
 
-word         = other token - ( number | structure ) ;
-               (* a built-in or one of your own words; a token that starts with ." but never closes is an error *)
+word         = other token - ( number | structure | unclosed text ) ;
+               (* a built-in or one of your own words *)
+
+unclosed text = '."' , { non blank } ;
+               (* an other token can only start with ." when no closing " followed: that is an error,
+                  "this text never closes" *)
 
 new name     = ( token - ( number | built in ) ) | yours wins ;
 yours wins   = "prime" | "spf" | "factorings" ;
