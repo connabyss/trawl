@@ -152,10 +152,13 @@ def save_check(data):
     return h
 
 
-def read_save(path):
-    """The header stamp and the finished blocks of a native save file, keyed by (sweep, lo, hi, a, b)."""
-    with open(path, "rb") as fh:
-        data = fh.read()
+def read_save(path, data=None):
+    """The header stamp and the finished blocks of a native save file, keyed by (sweep, lo, hi, a, b).
+
+    Pass `data` (the file's bytes, already read) to parse exactly the bytes that were checked."""
+    if data is None:
+        with open(path, "rb") as fh:
+            data = fh.read()
     nl = data.find(b"\n")
     head = data[:nl].decode("ascii", "replace").split() if nl >= 0 else []
     if len(head) != 3 or head[:2] != ["trawl-save", "2"]:
@@ -320,11 +323,14 @@ def verify(path, engine=None, save=None, sample=0, max_steps=50_000_000, seed=No
                     say(f"✗ {os.path.basename(save)} is not the save file this receipt was made with")
                     return False
                 from .cgen import to_c
-                stamp, recs = read_save(save)
+                stamp, recs = read_save(save, data)  # the same bytes the sha256 above checked
                 code = to_c(prog, main_path)
                 if f'#define TRAWL_PROG_HASH "{stamp}"' not in code:
-                    say(f"✗ {os.path.basename(save)} was written by a different program")
-                    return False
+                    # The receipt already ties this save file to this program (its sha256 above), and the
+                    # stamp also changes whenever the compiler writes different C for the same program. So
+                    # a save from an older Trawl still gets checked: the sampled blocks are re-run below.
+                    say(f"note: {os.path.basename(save)} was written by another build of the native compiler "
+                        "(an older or newer Trawl); checking its blocks anyway")
                 seed = random.randrange(1 << 30) if seed is None else seed
                 plan = Plan(recs, sample, seed)
             say(f"re-running it on the reference interpreter{first_took(r)}")

@@ -69,9 +69,9 @@ def interp(path):
     return r.returncode, r.stdout, r.stderr.strip()
 
 
-def native(src, exe, path):
+def native(src, exe, path, bail=0):
     try:
-        build(parse(src, str(path)), str(exe), str(path), opt="-O0")
+        build(parse(src, str(path)), str(exe), str(path), opt="-O0", bail_every=bail)
     except TrawlError as e:
         return 1, "", f"~ {e}"
     r = subprocess.run([str(exe)], capture_output=True, text=True, encoding="utf-8", timeout=WALL)
@@ -102,14 +102,15 @@ def main():
             if want[0] != 0 and not want[2].startswith("~"):
                 print(f"INTERPRETER CRASH (not a ~ error):\n{want[2][-2000:]}\n--- program ---\n{src}\n---")
                 sys.exit(1)
+            bail = rng.choice([0, 0, 1, 2, 3, 7])  # the loops' fast copies, and their hand-over to the safe copies
             try:
-                got = native(src, exe, path)
+                got = native(src, exe, path, bail)
             except subprocess.TimeoutExpired:
                 got = (None, "", f"native build still running after {WALL}s")
             if (got[0] == 0) != (want[0] == 0) or got[1] != want[1] or (want[0] != 0 and got[2] != want[2]):
                 print("ENGINES DISAGREE")
                 print(f"--- program ---\n{src}\n--- trawl run (exit {want[0]}) ---\n{want[1]}{want[2]}")
-                print(f"--- trawl fast (exit {got[0]}) ---\n{got[1]}{got[2]}\n---")
+                print(f"--- trawl fast (exit {got[0]}{f', hand-over every {bail}' if bail else ''}) ---\n{got[1]}{got[2]}\n---")
                 sys.exit(1)
             runs += 1
     print(f"ok: {runs} random programs gave the same output on both engines ({skipped} skipped: too long to check)")

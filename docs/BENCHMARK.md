@@ -26,13 +26,17 @@ scans the whole slice. One core each, Linux, gcc 13 at `-O2`, Python 3.13, Intel
 | Program | Time | vs Trawl |
 |---|---|---|
 | Hand-written C (the research tool, [a343507.c](../benchmarks/vs/a343507.c)) | 2.6 s | 3x faster |
-| **Trawl, native** (`trawl build`) | **7.7 s** | |
+| **Trawl, native** (`trawl build`) | **7.7 s** (5.3 s since 2026-12-08, see below) | |
 | The same algorithm in plain Python ([a343507.py](../benchmarks/a343507.py)) | 60 s | 8x slower |
 | The same Trawl program on the original Tide engine | 1321 s (22 min) | 170x slower |
 
 ## Honest reading
 
-- Trawl is about **3 times slower than hand-written C** on this search. The gap is mostly
+- **Since 2026-12-08 the gap is about 2.3 times.** The compiler now writes every loop twice: a
+  fast copy where numbers are assumed small, and the plain copy it hands over to the moment one
+  isn't. Best of 5 runs taken in turn on a busy machine of the same class: C 2.3 s, Trawl 5.3 s
+  (8.1 s before). At m = 13 near 1.5·10^12: C 1.6 s, Trawl 4.3 s (5.6 s before).
+- Before that, Trawl was about **3 times slower than hand-written C** on this search. The gap was mostly
   the tag check on every number (each one might have overflowed into a big integer) and
   the stack traffic around calls. That check is what lets the same program print exact
   answers past 2^62 with no changes.

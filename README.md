@@ -79,8 +79,8 @@ and the top one printed 1490709825264 (about 27 core-hours in all). That run als
 5·10^11 the example's prime sieve wrote over its own prime table and looped forever (fixed in
 [#37](https://github.com/connabyss/trawl/pull/37)). The open problem itself is in
 [examples/erdos727](https://github.com/connabyss/trawl/tree/main/examples/erdos727): Johan Land's k = 3 family and a k = 4 family found by
-a research Claude (a lead, not a proof). On the same slice of the search, it runs about 3 to 4 times slower
-than the hand-written C, 8 to 10 times faster than plain Python (it varies by machine), and 170 times faster than the
+a research Claude (a lead, not a proof). On the same slice of the search, it runs about 2.3 times slower
+than the hand-written C (3 to 4 times before the compiler learned fast loop copies), 8 to 10 times faster than plain Python (it varies by machine), and 170 times faster than the
 original Tide engine ([docs/BENCHMARK.md](https://github.com/connabyss/trawl/blob/main/docs/BENCHMARK.md)). The 97 old Tide programs in the test suite
 still run and print exactly what they printed before.
 

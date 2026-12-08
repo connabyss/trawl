@@ -5,6 +5,15 @@ Inside a straight run of words the compiler keeps the top of the stack in C vari
 instead of memory, so `dup * 1 +` turns into a few register operations. Numbers are
 62-bit machine words that switch to exact big numbers on overflow (trawl_rt.h), so the
 native build prints exactly what the reference interpreter prints.
+
+Every loop is written out twice. The fast copy assumes every number is small, so `+` is one
+add with an overflow check and `<` is one compare, with no "is this a big number?" test; it
+keeps the loop's seabed cells and the stack numbers under its flag in C variables, and skips
+garbage collection when nothing in the loop can make a big number. The safe copy is the
+plain code. The moment the fast copy meets something it can't promise (an overflow, a big
+number read from memory), it jumps to the same spot in the safe copy, which carries on with
+the same variables, so the output is the same either way. Tests build with
+TRAWL_BAIL_EVERY to force that jump all over every loop (tests/test_trawl.py, "handover").
 """
 import hashlib
 import os
@@ -22,6 +31,17 @@ DIRECT_LO, DIRECT_HI = -65535, (1 << 22)  # constant seabed addresses reached wi
 
 BINOPS = {"+": "v_add", "-": "v_sub", "*": "v_mul", "/": "v_div", "%": "v_mod",
           "=": "v_eq", "<": "v_lt", ">": "v_gt"}
+# words that never make a big number out of small ones (the fast copy of a loop full of them needs no garbage collection)
+QUIET = set(BINOPS) | {"dup", "drop", "swap", "over", "rot", "depth", "dig", "bury", "emit", ".", "hush", "worlds"}
+# the same words in a loop's fast copy, where both numbers are known to be small (see Fn.op)
+FAST = {"+": "if (FB(__builtin_add_overflow({a}, {b}, &{r}))) BAIL_BEFORE;",
+        "-": "if (FB(__builtin_sub_overflow({a}, {b}, &{r}))) BAIL_BEFORE;",
+        "*": "if (FB(__builtin_mul_overflow(SMALLN({a}), {b}, &{r}))) BAIL_BEFORE;",
+        "/": "if (FB(f_div({a}, {b}, &{r}))) BAIL_BEFORE;",
+        "%": "if (FB(f_mod({a}, {b}, &{r}))) BAIL_BEFORE;",
+        "=": "{r} = {a} == {b} ? VTRUE : VFALSE;",
+        "<": "{r} = {a} < {b} ? VTRUE : VFALSE;",
+        ">": "{r} = {a} > {b} ? VTRUE : VFALSE;"}
 
 
 def fold(op, a, b):
@@ -70,12 +90,21 @@ class Fn:
         like `-7 dig`) live in C variables too; they are written back before anything
         that could look at the seabed (a call, echo, .bed, a computed address that
         lands on them) and read again after anything that could change it
+      - each loop gets a fast copy and a safe copy (see the module notes and `op`)
     """
 
     def __init__(self, gen):
         self.gen, self.lines, self.pad, self.vs, self.under, self.nt = gen, [], "  ", [], 0, 0
         self.known = 0  # numbers surely on the memory stack below the cached ones
         self.loops = []  # ids of the loops we are inside, outermost first
+        self.decls = []  # every C variable, declared once at the top so the two copies of a loop share them
+        # What the innermost loop's fast copy knows about the memory stack in this pass: `rel` is sp
+        # minus sp at the top of the pass (None: not known), `mem` maps a position (from the top of the
+        # pass) to the number written there. The numbers under the flag at the top of a pass are kept
+        # in variables (ls<loop>_<j>) from pass to pass, so a loop that works on the stack reads none of
+        # it back from memory. Memory is still written: the safe copy reads it.
+        self.cl, self.rel, self.mem = None, None, {}
+        self.dirty = set()  # positions written in this pass (their number may be unknown after an if)
 
     def emit(self, line):
         self.lines.append(self.pad + line)
@@ -83,11 +112,57 @@ class Fn:
     def mark(self, kind, arg):
         self.lines.append((kind, arg, self.pad))
 
-    def temp(self, expr):
+    def name(self):
         self.nt += 1
         name = f"t{self.nt}"
-        self.emit(f"V {name} = {expr};")
+        self.decls.append(name)
+        return name
+
+    def temp(self, expr):
+        name = self.name()
+        self.emit(f"{name} = {expr};")
         return Item(name)
+
+    # -- the fast copy of a loop. Inside a loop, code is written once and printed twice (see
+    # Gen.render): a fast copy, where every number is known to be small so `+` and `<` skip the
+    # big-number checks, and the safe copy, the same code as always. When the fast copy meets
+    # something it can't promise (an overflow, a big number read back from memory), it jumps to
+    # the same spot in the safe copy, which carries on with the same variables.
+    def capture(self, emit):
+        saved, self.lines = self.lines, []
+        try:
+            emit()
+            return self.lines
+        finally:
+            self.lines = saved
+
+    def op(self, safe, fast):
+        """Code that differs between the copies. In `fast`, BAIL_BEFORE jumps to the safe copy just
+        before this code (to do it again, safely), BAIL_AFTER just after it."""
+        self.gen.nops += 1
+        self.lines.append(("op", self.gen.nops, safe, fast))
+
+    def alloc(self):
+        """Something here may make big numbers (garbage to collect), so these loops keep polling for it."""
+        self.gen.allocs.update(self.loops)
+
+    def vtemp(self, expr, alloc=True):
+        """A temporary that may hold a big number: the fast copy checks it."""
+        if alloc:
+            self.alloc()
+        if not self.loops:
+            return self.temp(expr)
+        name = self.name()
+        self.op([f"{self.pad}{name} = {expr};"],
+                [f"{self.pad}{name} = {expr};", f"{self.pad}if (FB({name} & 1)) BAIL_AFTER;"])
+        return Item(name)
+
+    def vassign(self, name, expr, big=True):
+        if not self.loops or not big:
+            self.emit(f"{name} = {expr};")
+        else:
+            self.op([f"{self.pad}{name} = {expr};"],
+                    [f"{self.pad}{name} = {expr};", f"{self.pad}if (FB({name} & 1)) BAIL_AFTER;"])
 
     def push(self, item):
         self.vs.append(item)
@@ -100,11 +175,34 @@ class Fn:
             return self.vs.pop()
         self.under += 1
         k = self.under
-        if k > self.known:
-            self.emit(f"if (UNLIKELY(sp < {k})) rt_underflow({c_string(word)}, {want});")
-        it = self.temp(f"S[sp - {k}]")
+        check = [f"{self.pad}if (UNLIKELY(sp < {k})) rt_underflow({c_string(word)}, {want});"] if k > self.known else []
+        at = None if self.cl is None or self.rel is None else self.rel - k
+        if at is not None and at in self.mem:  # written earlier in this pass: no need to read it back
+            m = self.mem[at]
+            return Item(m.expr, m.const, -k)
+        if not self.loops:
+            self.lines += check
+            it = self.temp(f"S[sp - {k}]")
+        else:
+            name = self.name()
+            load = check + [f"{self.pad}{name} = S[sp - {k}];"]
+            fast = load + [f"{self.pad}if (FB({name} & 1)) BAIL_AFTER;"]
+            if at is not None and at <= -2 and at not in self.dirty:  # under the flag at the top of the pass: kept in a variable
+                j = -1 - at
+                self.gen.cache_r[self.cl] = max(self.gen.cache_r.get(self.cl, 0), j)
+                self.gen.nops += 1
+                self.lines.append(("cpop", self.gen.nops, self.cl, load, [f"{self.pad}{name} = ls{self.cl}_{j};"], fast))
+            else:
+                self.op(load, fast)
+            it = Item(name)
         it.slot = -k
         return it
+
+    def clobber(self):
+        """Something wrote the memory stack behind our back (a call, fold): forget what we knew."""
+        if self.cl is not None:
+            self.gen.cache_bad.add(self.cl)
+        self.mem, self.rel = {}, None
 
     def depth_expr(self):
         d = len(self.vs) - self.under
@@ -114,11 +212,26 @@ class Fn:
         n, u = len(self.vs), self.under
         if n + extra > u:
             self.emit(f"ENSURE(sp + {n + extra - u});")
+        track = self.cl is not None and self.rel is not None
         for i, it in enumerate(self.vs):
             rel = i - u
+            if track:
+                if it.const is not None and not SMALL_MIN <= it.const <= SMALL_MAX:
+                    # a big constant: the fast copy must read it back and hand over, never carry it
+                    self.mem.pop(self.rel + rel, None)
+                    self.dirty.add(self.rel + rel)
+                else:
+                    self.mem[self.rel + rel] = Item(it.expr, it.const)
             if it.slot == rel:
                 continue
+            if track:
+                self.dirty.add(self.rel + rel)
             self.emit(f"S[sp {'+' if rel >= 0 else '-'} {abs(rel)}] = {it.expr};")
+        if track:
+            for x in range(extra):  # counted, not written: whatever we knew there is old
+                self.mem.pop(self.rel + n - u + x, None)
+                self.dirty.add(self.rel + n - u + x)
+            self.rel += n + extra - u
         if n + extra != u:
             self.emit(f"sp += {n + extra - u};")
         self.known = max(self.known, u) - u + n + extra
@@ -158,17 +271,20 @@ class Fn:
         if self.loops:
             self.mark("spill", self.loops[0])
 
-    def reload(self):
+    def reload(self, check=True):
+        """Read the seabed cells back after something that may have changed them. The fast copy
+        checks that they are still small (check=False: only a small number can have been written)."""
         if self.loops:
-            self.mark("reload", self.loops[0])
+            self.gen.nops += 1
+            self.lines.append(("reload", self.loops[0], self.pad, self.gen.nops if check else 0))
 
     def guard(self, addr):
         return f"UNLIKELY((uint64_t)({addr} - MKV(@@GLO@@)) <= (uint64_t)(MKV(@@GHI@@) - MKV(@@GLO@@)))"
 
 
 class Gen:
-    def __init__(self, prog, file="<program>"):
-        self.prog, self.file = prog, file
+    def __init__(self, prog, file="<program>", fast_copies=True):
+        self.prog, self.file, self.fast_copies = prog, file, fast_copies
         self.consts, self.const_index = [], {}
         self.direct = set()
         self.by_name = {}
@@ -187,6 +303,9 @@ class Gen:
         self.nloops = 0
         self.loop_cells, self.loop_written = {}, {}
         self.promoted = set()
+        self.nops = 0
+        self.allocs = set()  # loops whose fast copy may make big numbers
+        self.cache_bad, self.cache_r = set(), {}  # loops that can't keep stack numbers in variables; how deep they reach
 
     # -- values
     def literal(self, n):
@@ -352,21 +471,25 @@ class Gen:
                 f.close()
             return
         f.flush()
-        known = f.known
+        known, rel0, mem0, dirty0 = f.known, f.rel, dict(f.mem), set(f.dirty)
         f.open(f"if ({cond.expr} != 0) {{")
         self.body(f, node.then, self.at(at, top_level), top_level)
         f.flush()
-        k1 = f.known
-        k2 = known
+        k1, r1, m1, d1 = f.known, f.rel, f.mem, f.dirty
+        k2, r2, m2, d2 = known, rel0, mem0, dirty0
         if node.other is not None:
             f.close("} else {")
             f.pad += "  "
-            f.known = known
+            f.known, f.rel, f.mem, f.dirty = known, rel0, dict(mem0), set(dirty0)
             self.body(f, node.other, self.at(at, top_level), top_level)
             f.flush()
-            k2 = f.known
+            k2, r2, m2, d2 = f.known, f.rel, f.mem, f.dirty
         f.close()
         f.known = min(k1, k2)
+        # after the if, only what both ways agree on is known
+        f.rel = r1 if r1 == r2 else None
+        f.mem = {p: v for p, v in m1.items() if f.rel is not None and p in m2 and m2[p].expr == v.expr}
+        f.dirty = d1 | d2
 
     def loop(self, f, node, at, top_level):
         # The loop's flag (the top of the stack) lives in a C variable between passes,
@@ -378,34 +501,57 @@ class Gen:
         if outer:
             self.loop_cells[L], self.loop_written[L] = {}, set()
             f.mark("pre", L)
+            f.mark("copies", L)
         f.loops.append(L)
+        if f.cl is not None:
+            self.cache_bad.add(f.cl)  # a loop inside: the outer loop's pass no longer knows its stack
+        f.cl, f.rel, f.mem, f.dirty = L, 0, {}, set()
+        self.nops += 1
+        f.lines.append(("centry", L, f.pad, self.nops))
         lf = f"lf{L}"
-        f.emit(f"V {lf} = sp > 0 ? S[sp - 1] : 0;")
+        f.decls.append(lf)
+        f.vassign(lf, "sp > 0 ? S[sp - 1] : 0")
         f.open(f"while ({lf} != 0) {{")
-        f.open("if (UNLIKELY(gc_due)) {")
-        f.emit(f"S[sp - 1] = {lf};")
-        f.spill()
-        f.emit("gc_run(sp);")
-        f.close()
+        def poll():
+            f.open("if (UNLIKELY(gc_due)) {")
+            f.emit(f"S[sp - 1] = {lf};")
+            f.spill()
+            f.emit("gc_run(sp);")
+            f.close()
+        f.lines.append(("gc", L, f.capture(poll)))  # the fast copy skips it if nothing in the loop can make garbage
         # the flag's memory slot is counted in sp but may not be written yet
         f.vs, f.under, f.known = [Item(lf)], 1, 1
         self.body(f, node.body, self.at(at, top_level), top_level)
         if f.vs:
             top = f.vs.pop()
             f.flush(extra=1)  # the flag's slot is counted but not written
-            f.emit(f"{lf} = {top.expr};")
+            self.refresh(f, L)
+            f.vassign(lf, top.expr, big=top.const is not None and not SMALL_MIN <= top.const <= SMALL_MAX)
         else:
             f.flush()
-            f.emit(f"{lf} = sp > 0 ? S[sp - 1] : 0;")
+            self.refresh(f, L)
+            f.vassign(lf, "sp > 0 ? S[sp - 1] : 0")
         f.close()
         f.emit(f"if (sp > 0) S[sp - 1] = {lf};")
         f.loops.pop()
+        f.cl, f.rel, f.mem = None, None, {}
         if outer:
+            f.mark("end", L)
             f.mark("post", L)
         f.known = 0
 
+    def refresh(self, f, L):
+        """End of a pass: the numbers now under the flag go into the loop's variables for the next pass."""
+        if f.cl == L and f.rel == 0:
+            self.nops += 1
+            f.lines.append(("crefresh", L, f.pad, dict(f.mem), set(f.dirty), self.nops))
+        else:
+            self.cache_bad.add(L)  # the pass moved the stack by an unknown amount
+
     def call(self, f, node, target):
+        f.alloc()
         f.flush()
+        f.clobber()
         f.spill()
         fn = self.fn_name(target)
         t = node.name
@@ -420,7 +566,9 @@ class Gen:
     def dispatch(self, f, node):
         """Call a word that has several meanings: the one in force right now."""
         t = node.name
+        f.alloc()
         f.flush()
+        f.clobber()
         f.spill()
         f.emit(f"switch (cur{self.by_name[t][0]}) {{")
         for i in self.by_name[t]:
@@ -443,7 +591,9 @@ class Gen:
 
     def sweep(self, f, node, at, top_level):
         t = node.name
+        f.alloc()
         f.flush()
+        f.clobber()
         msg = f"{where(node.tok)}: nobody in the sea knows the word `{shown(t)}` yet, so `sweep` can't run it."
         if t not in self.by_name:
             f.emit("if (sp < 2) rt_underflow(\"sweep\", 2);")
@@ -519,6 +669,7 @@ class Gen:
         if not sure and t in YOURS_WINS:
             # before the program's own definition runs, the built-in answers, as in the interpreter
             f.flush()
+            f.clobber()
             f.spill()
             f.emit(f"if ({self.state(t)} >= 0) {{")
             self.call(f, node, target)
@@ -539,6 +690,8 @@ class Gen:
 
     def builtin(self, f, node):
         t = node.name
+        if t not in QUIET:
+            f.alloc()
         if t in BINOPS:
             b, a = f.pop(t, 2), f.pop(t, 2)
             if a.const is not None and b.const is not None:
@@ -546,7 +699,16 @@ class Gen:
                 if r is not None:
                     f.push(f.const(r))
                     return
-            f.push(f.temp(f"{BINOPS[t]}({a.expr}, {b.expr})"))
+            safe = f"{BINOPS[t]}({a.expr}, {b.expr})"
+            if not f.loops:
+                f.push(f.temp(safe))
+            elif any(x.const is not None and not SMALL_MIN <= x.const <= SMALL_MAX for x in (a, b)):
+                f.alloc()
+                f.push(f.vtemp(safe))  # a big constant: the fast copy can't use its small-number forms
+            else:
+                name = f.name()
+                f.op([f"{f.pad}{name} = {safe};"], [f.pad + FAST[t].format(r=name, a=a.expr, b=b.expr)])
+                f.push(Item(name))
         elif t == "dup":
             x = f.pop(t, 1); f.push(x); f.push(x)
         elif t == "drop":
@@ -558,13 +720,16 @@ class Gen:
         elif t == "rot":
             c, b, a = f.pop(t, 3), f.pop(t, 3), f.pop(t, 3); f.push(b); f.push(c); f.push(a)
         elif t == "depth":
-            f.push(f.temp(f.depth_expr()))
+            f.push(f.temp(f.depth_expr()))  # always small
         elif t == "fold":
-            f.flush(); f.emit("rt_fold(sp);")
+            f.flush(); f.clobber(); f.emit("rt_fold(sp);")
         elif t == ".s":
             f.flush(); f.emit("rt_dots(sp);")
         elif t == ".":
-            f.emit(f"rt_print({f.pop(t, 1).expr});")
+            x = f.pop(t, 1)
+            if x.const is not None:
+                f.alloc()  # a big constant may need big numbers to print
+            f.emit(f"rt_print({x.expr});")
         elif t == "emit":
             f.emit(f"rt_emit({f.pop(t, 1).expr});")
         elif t == ".bed":
@@ -575,11 +740,26 @@ class Gen:
             addr, v = f.pop(t, 2), f.pop(t, 2)
             if addr.const is not None and DIRECT_LO <= addr.const <= DIRECT_HI:
                 self.direct.add(addr.const)
-                f.bury_const(addr.const, v.expr)
+                if f.loops and v.const is not None and not SMALL_MIN <= v.const <= SMALL_MAX:
+                    # a big number into a cell: the fast copy promises small cells, so it hands over here
+                    name = f.cell_name(addr.const)
+                    f.gen.loop_written[f.loops[0]].add(addr.const)
+                    f.op([f"{f.pad}{name} = {v.expr};"], [f"{f.pad}{name} = {v.expr};", f"{f.pad}BAIL_AFTER;"])
+                else:
+                    f.bury_const(addr.const, v.expr)
             elif f.loops:
-                f.open(f"if ({f.guard(addr.expr)}) {{")
-                f.spill(); f.emit(f"rt_bury({addr.expr}, {v.expr});"); f.reload()
-                f.close(f"}} else rt_bury({addr.expr}, {v.expr});")
+                def put(fn, check):
+                    def emit():
+                        f.open(f"if ({f.guard(addr.expr)}) {{")
+                        f.spill(); f.emit(f"{fn}({addr.expr}, {v.expr});"); f.reload(check)
+                        f.close(f"}} else {fn}({addr.expr}, {v.expr});")
+                    return emit
+                if v.const is not None and not SMALL_MIN <= v.const <= SMALL_MAX:
+                    put("rt_bury", True)()  # a big constant: both copies alike, and the reload checks the cells
+                elif addr.const is not None and not SMALL_MIN <= addr.const <= SMALL_MAX:  # a big address: f_bury only takes small ones
+                    f.op(f.capture(put("rt_bury", False)), f.capture(put("rt_bury", False)))
+                else:  # in the fast copy the number written is small, so the cells stay small
+                    f.op(f.capture(put("rt_bury", False)), f.capture(put("f_bury", False)))
             else:
                 f.emit(f"rt_bury({addr.expr}, {v.expr});")
         elif t == "dig":
@@ -588,38 +768,46 @@ class Gen:
                 self.direct.add(addr.const)
                 f.push(f.dig_const(addr.const))
             elif f.loops:
-                f.nt += 1
-                name = f"t{f.nt}"
-                f.emit(f"V {name};")
-                f.open(f"if ({f.guard(addr.expr)}) {{")
-                f.spill(); f.emit(f"{name} = rt_dig({addr.expr});")
-                f.close(f"}} else {name} = rt_dig({addr.expr});")
+                name = f.name()
+
+                def get(fn, check):
+                    def emit():
+                        f.open(f"if ({f.guard(addr.expr)}) {{")
+                        f.spill(); f.emit(f"{name} = {fn}({addr.expr});")
+                        f.close(f"}} else {name} = {fn}({addr.expr});")
+                        if check:
+                            f.emit(f"if (FB({name} & 1)) BAIL_AFTER;")
+                    return emit
+                # f_dig only takes a small address: a big constant one goes the safe way in both copies
+                big = addr.const is not None and not SMALL_MIN <= addr.const <= SMALL_MAX
+                fast = "rt_dig" if big else "f_dig"
+                f.op(f.capture(get("rt_dig", False)), f.capture(get(fast, True)))
                 f.push(Item(name))
             else:
                 f.push(f.temp(f"rt_dig({addr.expr})"))
         elif t == "drain":
-            f.emit("rt_drain();"); f.reload()
+            f.emit("rt_drain();"); f.reload()  # the drained cells read 0
         elif t in ("digsum", "altsum"):
             b, x = f.pop(t, 2), f.pop(t, 2)
-            f.push(f.temp(f"v_digits({x.expr}, {b.expr}, {1 if t == 'altsum' else 0})"))
+            f.push(f.vtemp(f"v_digits({x.expr}, {b.expr}, {1 if t == 'altsum' else 0})"))
         elif t == "prime":
-            f.push(f.temp(f"v_prime({f.pop(t, 1).expr})"))
+            f.push(f.vtemp(f"v_prime({f.pop(t, 1).expr})"))
         elif t == "spf":
-            f.push(f.temp(f"v_spf({f.pop(t, 1).expr})"))
+            f.push(f.vtemp(f"v_spf({f.pop(t, 1).expr})"))
         elif t == "factorings":
-            f.push(f.temp(f"v_factorings({f.pop(t, 1).expr})"))
+            f.push(f.vtemp(f"v_factorings({f.pop(t, 1).expr})"))
         elif t == "power":
             k, a = f.pop(t, 2), f.pop(t, 2)
-            f.push(f.temp(f"v_power({a.expr}, {k.expr})"))
+            f.push(f.vtemp(f"v_power({a.expr}, {k.expr})"))
         elif t == "echo":
             hi, lo = f.pop(t, 2), f.pop(t, 2)
             f.spill()
-            f.push(f.temp(f"rt_echo({lo.expr}, {hi.expr})"))
+            f.push(f.vtemp(f"rt_echo({lo.expr}, {hi.expr})"))
         elif t == "hush":
             f.emit("rt_hush();")
         elif t == "wave":
             hi, lo = f.pop(t, 2), f.pop(t, 2)
-            f.push(f.temp(f"rt_wave({lo.expr}, {hi.expr})"))
+            f.push(f.vtemp(f"rt_wave({lo.expr}, {hi.expr})"))
         elif t == "want":
             f.emit(f"if ({f.pop(t, 1).expr} == 0) rt_sink(0, 0);")
         elif t == "more":
@@ -643,22 +831,120 @@ class Gen:
                 if isinstance(sub, list):
                     self.pearl_scan(sub)
 
-    def render(self, lines):
-        out = []
-        for ln in lines:
+    def render(self, lines, decls=()):
+        out, decls = [], list(decls)
+        self.render_into(lines, out, decls, None)
+        glo, ghi = (min(self.promoted), max(self.promoted)) if self.promoted else (0, 0)
+        head = ["  V " + ", ".join(decls[i:i + 16]) + ";" for i in range(0, len(decls), 16)]
+        return head + [ln.replace("@@GLO@@", str(glo)).replace("@@GHI@@", str(ghi)) for ln in out]
+
+    def render_into(self, lines, out, decls, mode):
+        """mode: None outside the loop copies, "fast" or "safe" inside them. The safe copy gets a
+        label before (B) and after (A) every op, where the fast copy can hand over."""
+        i = 0
+        while i < len(lines):
+            ln = lines[i]
+            i += 1
             if isinstance(ln, str):
                 out.append(ln)
                 continue
-            kind, L, pad = ln
+            kind = ln[0]
+            if kind == "op":
+                _, k, safe, fast = ln
+                if mode == "fast":
+                    fast = [x.replace("BAIL_BEFORE", f"goto B{k}").replace("BAIL_AFTER", f"goto A{k}")
+                            if isinstance(x, str) else x for x in fast]
+                    self.render_into(fast, out, decls, mode)
+                    continue
+                if mode == "safe":
+                    out.append(f"B{k}: ;")
+                self.render_into(safe, out, decls, mode)
+                if mode == "safe":
+                    out.append(f"A{k}: ;")
+                continue
+            if kind == "centry":
+                _, L, pad, k = ln
+                r = self.cache_r.get(L, 0)
+                if mode == "fast" and r and L not in self.cache_bad:
+                    names = [f"ls{L}_{j}" for j in range(1, r + 1)]
+                    decls += names
+                    out.append(f"{pad}if (FB(sp < {r + 1})) goto B{k};")
+                    out += [f"{pad}{nm} = S[sp - {j + 1}];" for j, nm in enumerate(names, 1)]
+                    out.append(f"{pad}if (FB(({' | '.join(names)}) & 1)) goto B{k};")
+                elif mode == "safe":
+                    out.append(f"B{k}: ;")
+                continue
+            if kind == "cpop":
+                _, k, L, load, cached, uncached = ln
+                if mode == "fast":
+                    use = cached if L not in self.cache_bad else uncached
+                    out += [x.replace("BAIL_AFTER", f"goto A{k}") for x in use]
+                    continue
+                if mode == "safe":
+                    out.append(f"B{k}: ;")
+                out += load
+                if mode == "safe":
+                    out.append(f"A{k}: ;")
+                continue
+            if kind == "crefresh":
+                _, L, pad, mem, dirty, k = ln
+                r = self.cache_r.get(L, 0)
+                if mode == "fast" and r and L not in self.cache_bad:
+                    moves, reads = [], []
+                    for j in range(1, r + 1):
+                        nm = f"ls{L}_{j}"
+                        if -1 - j in mem:
+                            if mem[-1 - j].expr != nm:
+                                moves.append((nm, mem[-1 - j].expr))
+                        elif -1 - j in dirty:  # written, but by an if whose ways disagree: read it back
+                            reads.append(nm)
+                            moves.append((nm, f"S[sp - {j + 1}]"))
+                    if moves:  # all at once: one may read another's old value
+                        out.append(pad + "{ " + "V " + ", ".join(f"n{i} = {e}" for i, (_, e) in enumerate(moves)) + "; "
+                                   + " ".join(f"{nm} = n{i};" for i, (nm, _) in enumerate(moves)) + " }")
+                    if reads:
+                        out.append(f"{pad}if (FB(({' | '.join(reads)}) & 1)) goto A{k};")
+                elif mode == "safe":
+                    out.append(f"A{k}: ;")
+                continue
+            if kind == "gc":
+                if mode != "fast" or ln[1] in self.allocs:
+                    self.render_into(ln[2], out, decls, mode)
+                continue
+            if kind == "reload":
+                _, L, pad, k = ln
+                cells = self.loop_cells[L]
+                out += [f"{pad}{nm} = bed[{c} + BED_OFF];" for c, nm in sorted(cells.items())]
+                if k and mode == "fast" and cells:
+                    out.append(f"{pad}if (FB(({' | '.join(cells.values())}) & 1)) goto A{k};")
+                elif k and mode == "safe":
+                    out.append(f"A{k}: ;")
+                continue
+            _, L, pad = ln
             cells, written = self.loop_cells[L], self.loop_written[L]
             if kind == "pre":
-                out += [f"{pad}V {nm} = bed[{c} + BED_OFF];" for c, nm in sorted(cells.items())]
+                if self.fast_copies and L not in self.allocs:
+                    # the fast copy never polls, so garbage left by an earlier loop is collected here first
+                    out.append(f"{pad}if (UNLIKELY(gc_due)) gc_run(sp);")
+                decls += [nm for _, nm in sorted(cells.items())]
+                out += [f"{pad}{nm} = bed[{c} + BED_OFF];" for c, nm in sorted(cells.items())]
             elif kind in ("post", "spill"):
                 out += [f"{pad}bed[{c} + BED_OFF] = {cells[c]};" for c in sorted(written)]
-            elif kind == "reload":
-                out += [f"{pad}{nm} = bed[{c} + BED_OFF];" for c, nm in sorted(cells.items())]
-        glo, ghi = (min(self.promoted), max(self.promoted)) if self.promoted else (0, 0)
-        return [ln.replace("@@GLO@@", str(glo)).replace("@@GHI@@", str(ghi)) for ln in out]
+            elif kind == "copies":
+                j = i
+                while lines[j][:2] != ("end", L):
+                    j += 1
+                body, i = lines[i:j], j + 1
+                if not self.fast_copies:
+                    self.render_into(body, out, decls, None)
+                    continue
+                if cells:  # the fast copy needs every cell small to start; otherwise the safe copy runs
+                    out.append(f"{pad}if (FB(({' | '.join(cells.values())}) & 1)) goto S{L};")
+                self.render_into(body, out, decls, "fast")
+                out.append(f"{pad}goto E{L};")
+                out.append(f"S{L}: ;")
+                self.render_into(body, out, decls, "safe")
+                out.append(f"E{L}: ;")
 
     def generate(self):
         from .interp import uses_worlds
@@ -682,7 +968,7 @@ class Gen:
             f.flush()
             f.emit("rt_depth--;")
             f.emit("return sp;")
-            funcs.append((self.fn_name(i), f.lines))
+            funcs.append((self.fn_name(i), f))
         self.def_seen = 0
         main = Fn(self)
         for name in sorted(self.by_name):
@@ -702,9 +988,9 @@ class Gen:
         out += [f"static long {name}(long sp);" for name, _ in funcs]
         for _, lines in self.sweep_callers.values():
             out += lines
-        for name, lines in funcs:
+        for name, fn in funcs:
             out.append(f"static long {name}(long sp) {{")
-            out += self.render(lines)
+            out += self.render(fn.lines, fn.decls)
             out.append("}")
         out.append("static void trawl_init_consts(void) {")
         out.append(f"  rt_world_mode = {1 if self.worlds else 0};")
@@ -712,7 +998,7 @@ class Gen:
             out.append(f'  K[{i}] = v_from_str("{n}");')
         out.append("}")
         out.append("static long trawl_main(long sp) {")
-        out += self.render(main.lines)
+        out += self.render(main.lines, main.decls)
         out.append("}")
         code = "\n".join(out) + "\n"
         stamp = hashlib.sha256(code.encode()).hexdigest()[:16]  # a save file only resumes the program that wrote it
@@ -720,8 +1006,8 @@ class Gen:
                 f'#define TRAWL_PROG_HASH "{stamp}"\n' + code)
 
 
-def to_c(prog, file="<program>"):
-    return Gen(prog, file).generate()
+def to_c(prog, file="<program>", fast_copies=True):
+    return Gen(prog, file, fast_copies).generate()
 
 
 def find_cc():
@@ -731,9 +1017,12 @@ def find_cc():
     raise TrawlError("no C compiler found. install gcc or clang (on Windows: w64devkit or MSYS2), or set CC")
 
 
-def build(prog, out_path, file="<program>", opt="-O2", keep_c=None):
-    """Compile a parsed program to a native executable at out_path."""
-    code = to_c(prog, file)
+def build(prog, out_path, file="<program>", opt="-O2", keep_c=None, fast_copies=True, bail_every=0):
+    """Compile a parsed program to a native executable at out_path.
+    bail_every=N (tests only): the fast copy of each loop hands over to the safe copy at every Nth check."""
+    code = to_c(prog, file, fast_copies)
+    if bail_every:
+        code = f"#define TRAWL_BAIL_EVERY {int(bail_every)}\n" + code
     cc = find_cc()
     with tempfile.TemporaryDirectory() as tmp:
         c_path = keep_c or os.path.join(tmp, "prog.c")

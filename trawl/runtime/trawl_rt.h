@@ -909,6 +909,47 @@ static void rt_bury_far(V a, V v) {
   }
   hb_put(k, v);
 }
+
+/* ------------------------------------------------------------------ a loop's fast copy
+   The compiler writes each loop twice (cgen.py, Fn.op): a fast copy where every number is known to
+   be small, using the words below, and the safe copy. FB(c) is true when the fast copy must hand
+   over to the safe copy. With TRAWL_BAIL_EVERY set (tests only) it also hands over at every Nth
+   check, so the tests walk every hand-over spot and prove both copies print the same. */
+#ifdef TRAWL_BAIL_EVERY
+static uint64_t rt_bail_n = 0;
+#define FB(c) (UNLIKELY(c) || ++rt_bail_n % TRAWL_BAIL_EVERY == 0)
+#else
+#define FB(c) UNLIKELY(c)
+#endif
+/* floor division and remainder of two small numbers; 1 = let the safe copy do it (by 0, or by -1) */
+static inline __attribute__((always_inline)) int f_div(V a, V b, V *r) {
+  int64_t x = SMALLN(a), y = SMALLN(b);
+  if (UNLIKELY(y == 0 || y == -1)) return 1;
+  int64_t q = x / y;
+  if ((x % y != 0) && ((x < 0) != (y < 0))) q--;
+  *r = MKV(q);
+  return 0;
+}
+static inline __attribute__((always_inline)) int f_mod(V a, V b, V *r) {
+  int64_t x = SMALLN(a), y = SMALLN(b);
+  if (UNLIKELY(y == 0 || y == -1)) return 1;
+  int64_t m = x % y;
+  if (m != 0 && ((m < 0) != (y < 0))) m += y;
+  *r = MKV(m);
+  return 0;
+}
+/* the seabed at a small address */
+static inline __attribute__((always_inline)) V f_dig(V a) {
+  uint64_t j = (uint64_t)(SMALLN(a) + BED_OFF);
+  if (LIKELY(j < (uint64_t)bed_size)) return bed[j];
+  return rt_dig_far(a);
+}
+static inline __attribute__((always_inline)) void f_bury(V a, V v) {
+  uint64_t j = (uint64_t)(SMALLN(a) + BED_OFF);
+  if (LIKELY(j < (uint64_t)bed_size)) { bed[j] = v; return; }
+  rt_bury_far(a, v);
+}
+
 static void rt_drain(void) {
   memset(bed, 0, sizeof(V) * (size_t)bed_size);
   if (hb) memset(hb, 0, sizeof(Cell) * (size_t)hb_cap);
