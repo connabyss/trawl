@@ -1,6 +1,6 @@
 # Trawl
 
-<sub>Read this in: [Tiếng Việt](docs/i18n/README.vi.md) · [Español](docs/i18n/README.es.md) · [简体中文](docs/i18n/README.zh-CN.md) · [日本語](docs/i18n/README.ja.md) · [Português (Brasil)](docs/i18n/README.pt-BR.md) · [한국어](docs/i18n/README.ko.md)</sub>
+<sub>Read this in: [Tiếng Việt](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.vi.md) · [Español](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.es.md) · [简体中文](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.zh-CN.md) · [日本語](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.ja.md) · [Português (Brasil)](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.pt-BR.md) · [한국어](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.ko.md)</sub>
 
 [![Tests](https://img.shields.io/github/actions/workflow/status/connabyss/trawl/test.yml?branch=main&label=tests)](https://github.com/connabyss/trawl/actions/workflows/test.yml)
 [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/connabyss/trawl?label=openssf%20scorecard)](https://scorecard.dev/viewer/?uri=github.com/connabyss/trawl)
@@ -12,7 +12,7 @@ whole number of any size. Loops prove when they are stuck, one word detects when
 repeats, and searches can guess and rewind. A native compiler (through C) makes the long
 searches fast.
 
-<p align="center"><img src="media/search.svg" width="760" alt="trawl fast prints the first eight terms of OEIS A343507, from Erdős problem 727, in about 10 seconds of real time. a(10) to a(12) were found in November 2026 and are now in the OEIS."></p>
+<p align="center"><img src="https://raw.githubusercontent.com/connabyss/trawl/main/media/search.svg" width="760" alt="trawl fast prints the first eight terms of OEIS A343507, from Erdős problem 727, in about 10 seconds of real time. a(10) to a(12) were found in November 2026 and are now in the OEIS."></p>
 
 ## Try it in 30 seconds
 
@@ -40,7 +40,7 @@ $ trawl run rivers.trawl
 ```
 
 `trawl fast rivers.trawl` prints the same thing, compiled to machine code first.
-You can also download [playground/index.html](playground/index.html) and open it from your own disk (it fetches Python for the browser, Pyodide, the first time, so it needs the internet).
+You can also download [playground/index.html](https://github.com/connabyss/trawl/blob/main/playground/index.html) and open it from your own disk (it fetches Python for the browser, Pyodide, the first time, so it needs the internet).
 You need Python 3.10 or newer, and gcc or clang for `trawl fast` and `trawl build`
 (on Windows: [w64devkit](https://github.com/skeeto/w64devkit) or MSYS2). Typing `trawl`
 alone in a terminal opens an interactive prompt (`trawl repl` does the same anywhere).
@@ -68,31 +68,31 @@ Their C searches found three more terms, and each was checked again with separat
 approved them on November 15, 2026: see [A343507](https://oeis.org/A343507).
 
 Trawl is Tide grown into a real language: a written spec, a test suite, a standard library
-and a native compiler. The search in [examples/a343507.trawl](examples/a343507.trawl) finds
+and a native compiler. The search in [examples/a343507.trawl](https://github.com/connabyss/trawl/blob/main/examples/a343507.trawl) finds
 a(10) and a(11) on its own: add `10 2935782889 19300000000 search .` at its bottom and run it with
 `trawl fast` (about 8 minutes on one core). For a(12), the range from a(11) to 1490800000000 was split into
 six pieces, one per core of an i5-10600K, each run with `trawl fast --receipt`: the five lower pieces printed 0
 and the top one printed 1490709825264 (about 27 core-hours in all). That run also found a bug: past about
 5·10^11 the example's prime sieve wrote over its own prime table and looped forever (fixed in
 [#37](https://github.com/connabyss/trawl/pull/37)). The open problem itself is in
-[examples/erdos727](examples/erdos727): Johan Land's k = 3 family and a k = 4 family found by
+[examples/erdos727](https://github.com/connabyss/trawl/tree/main/examples/erdos727): Johan Land's k = 3 family and a k = 4 family found by
 a research Claude (a lead, not a proof). On the same slice of the search, it runs about 3 to 4 times slower
 than the hand-written C, 8 to 10 times faster than plain Python (it varies by machine), and 170 times faster than the
-original Tide engine ([docs/BENCHMARK.md](docs/BENCHMARK.md)). The 97 old Tide programs in the test suite
+original Tide engine ([docs/BENCHMARK.md](https://github.com/connabyss/trawl/blob/main/docs/BENCHMARK.md)). The 97 old Tide programs in the test suite
 still run and print exactly what they printed before.
 
-**More finds, reproduced in Trawl.** [examples/a398813.trawl](examples/a398813.trawl) finds
+**More finds, reproduced in Trawl.** [examples/a398813.trawl](https://github.com/connabyss/trawl/blob/main/examples/a398813.trawl) finds
 the terms of [A398813](https://oeis.org/A398813) with the `factorings` built-in, then checks
 every candidate up to 2^31·3^14·5^12 = 2507653251072000000000000 on all cores: it is the
 smallest number that takes 7 steps to reach 1 (that a(7) is submitted and waiting for an OEIS
-editor's review). [examples/spiral_packing.trawl](examples/spiral_packing.trawl) computes
+editor's review). [examples/spiral_packing.trawl](https://github.com/connabyss/trawl/blob/main/examples/spiral_packing.trawl) computes
 the greedy packing coloring of the grid in spiral order (A402223, a new sequence submitted
 to the OEIS and waiting for an editor's review), and the cells where each new largest value first appears, up to 32 at cell 3355518. Run both with
 `trawl fast`: they are too long for the interpreter's step limit. Add
 `--receipt FILE` to either run and anyone can check it with `trawl verify`.
 
 **Who made it.** Trawl was designed and written by Claude agents (Anthropic's AI), directed
-by connabyss. The core syntax comes from Forth, and [docs/PRIOR_ART.md](docs/PRIOR_ART.md)
+by connabyss. The core syntax comes from Forth, and [docs/PRIOR_ART.md](https://github.com/connabyss/trawl/blob/main/docs/PRIOR_ART.md)
 says plainly what is borrowed and what is new.
 
 ## A quick tour
@@ -121,7 +121,7 @@ The words that make Trawl what it is:
 | `pearl` | `pearl fib` makes a word remember its answers |
 | `digsum` `altsum` | digit sums in any base |
 | `sweep` | `1 1000000 sweep good?` runs `good?` on every n and counts the hits. Built programs share it out with `--jobs 8` (same output, in order) and pick a stopped run back up with `--save run.sav` |
-| `prime` `spf` | primality and the smallest prime factor, built in and fast: with them the Erdős 727 k = 4 search runs 14 times faster than the same search in PARI/GP, which uses its general `factor()` ([benchmarks/vs](benchmarks/vs); different tools, same 157 answers) |
+| `prime` `spf` | primality and the smallest prime factor, built in and fast: with them the Erdős 727 k = 4 search runs 14 times faster than the same search in PARI/GP, which uses its general `factor()` ([benchmarks/vs](https://github.com/connabyss/trawl/tree/main/benchmarks/vs); different tools, same 157 answers) |
 | `factorings` | how many ways a number factors, order ignored (OEIS A001055), exact at any size |
 
 ```
@@ -130,9 +130,9 @@ use orbits
 3 orbit . .            # 4 1: falls into a loop of length 4 after 1 step
 ```
 
-The full definition is in [docs/SPEC.md](docs/SPEC.md), the library in
-[docs/STDLIB.md](docs/STDLIB.md), and what Trawl borrows from Forth and others (and what
-it adds) in [docs/PRIOR_ART.md](docs/PRIOR_ART.md).
+The full definition is in [docs/SPEC.md](https://github.com/connabyss/trawl/blob/main/docs/SPEC.md), the library in
+[docs/STDLIB.md](https://github.com/connabyss/trawl/blob/main/docs/STDLIB.md), and what Trawl borrows from Forth and others (and what
+it adds) in [docs/PRIOR_ART.md](https://github.com/connabyss/trawl/blob/main/docs/PRIOR_ART.md).
 
 ## Two engines, one answer
 
@@ -141,7 +141,7 @@ it adds) in [docs/PRIOR_ART.md](docs/PRIOR_ART.md).
 - **`trawl fast` / `trawl build`** compile to C and then to machine code. Numbers are
   62-bit machine words that turn into exact big numbers when they overflow, so the output
   is the same as the interpreter's (the few edges where they differ, like seabed addresses
-  of 2^62 and up, are listed in [docs/SPEC.md](docs/SPEC.md) section 15). Seabed cells at fixed addresses (the usual way to
+  of 2^62 and up, are listed in [docs/SPEC.md](https://github.com/connabyss/trawl/blob/main/docs/SPEC.md) section 15). Seabed cells at fixed addresses (the usual way to
   keep variables) live in CPU registers inside loops.
 
 The test suite checks that both engines print exactly the same thing, and that all 97
@@ -180,7 +180,7 @@ at the end. The line goes to stderr and only to a terminal, so piped output and 
 exactly what the program printed (`TRAWL_PROGRESS=0` turns it off).
 
 To check one of the results above yourself, or to rerun someone else's check, open a case:
-[CASES.md](CASES.md) has the steps and the list so far.
+[CASES.md](https://github.com/connabyss/trawl/blob/main/CASES.md) has the steps and the list so far.
 
 ## Tests
 
@@ -190,9 +190,9 @@ python -m pytest          # the quick run, about two minutes
 python -m pytest --all    # everything, as CI runs it: a few minutes
 ```
 
-The tests run on Linux, macOS and Windows. New here? See [CONTRIBUTING.md](CONTRIBUTING.md)
+The tests run on Linux, macOS and Windows. New here? See [CONTRIBUTING.md](https://github.com/connabyss/trawl/blob/main/CONTRIBUTING.md)
 and the issues marked **good first issue**.
 
 ## License
 
-MIT. See [LICENSE](LICENSE).
+MIT. See [LICENSE](https://github.com/connabyss/trawl/blob/main/LICENSE).
