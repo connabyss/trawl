@@ -25,6 +25,7 @@ permissions: {}
 concurrency:
   group: room-issue
   cancel-in-progress: false
+  queue: max   # keep every waiting dispatch, one at a time
 
 jobs:
   file:
@@ -54,14 +55,15 @@ jobs:
           WHAT="$(printf '%s' "$WHAT" | tr -cd "A-Za-z0-9 ,./_()'-" | cut -c1-120)"
           MARK="machine-room:$ROBOT"
 
+          # A failed read stops the run (set -e): never file because a check could not look.
           mine="$(gh issue list --repo "$REPO" --label machine-room --state open --limit 50 --json number,body \
-            --jq "[.[] | select(.body | contains(\"$MARK\"))] | length" 2>/dev/null || echo 0)"
+            --jq "[.[] | select(.body | contains(\"$MARK\"))] | length")"
           if [ "$mine" != "0" ]; then echo "already filed for $BASE"; exit 0; fi
-          own="$(gh issue list --repo "$REPO" --label "$STEM" --state open --limit 5 --json number --jq length 2>/dev/null || echo 0)"
+          own="$(gh issue list --repo "$REPO" --label "$STEM" --state open --limit 5 --json number --jq length)"
           if [ "$own" != "0" ]; then echo "an open \"$STEM\" issue already covers it"; exit 0; fi
-          named="$(gh api -X GET search/issues -f q="repo:$REPO is:open \"$BASE\"" --jq .total_count 2>/dev/null || echo 0)"
+          named="$(gh api -X GET search/issues -f q="repo:$REPO is:open \"$BASE\"" --jq .total_count)"
           if [ "$named" != "0" ]; then echo "an open issue or pull request already names $BASE"; exit 0; fi
-          open="$(gh issue list --repo "$REPO" --label machine-room --state open --limit 50 --json number --jq length 2>/dev/null || echo 0)"
+          open="$(gh issue list --repo "$REPO" --label machine-room --state open --limit 50 --json number --jq length)"
           if [ "$open" -ge 2 ]; then echo "2 Machine Room issues are already open: not filing another"; exit 0; fi
 
           gh label create machine-room --repo "$REPO" --color 0c2c1f \
