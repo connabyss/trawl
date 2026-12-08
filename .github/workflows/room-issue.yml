@@ -61,7 +61,9 @@ jobs:
           if [ "$mine" != "0" ]; then echo "already filed for $BASE"; exit 0; fi
           own="$(gh issue list --repo "$REPO" --label "$STEM" --state open --limit 5 --json number --jq length)"
           if [ "$own" != "0" ]; then echo "an open \"$STEM\" issue already covers it"; exit 0; fi
-          named="$(gh api -X GET search/issues -f q="repo:$REPO is:open \"$BASE\"" --jq .total_count)"
+          named="$(gh api -X GET search/issues -f q="repo:$REPO is:open \"$BASE\"" \
+            --jq 'if .incomplete_results then "incomplete" else (.total_count | tostring) end')"
+          if [ "$named" = "incomplete" ]; then echo "search for $BASE came back incomplete: not filing"; exit 1; fi
           if [ "$named" != "0" ]; then echo "an open issue or pull request already names $BASE"; exit 0; fi
           open="$(gh issue list --repo "$REPO" --label machine-room --state open --limit 50 --json number --jq length)"
           if [ "$open" -ge 2 ]; then echo "2 Machine Room issues are already open: not filing another"; exit 0; fi
