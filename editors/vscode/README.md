@@ -16,7 +16,7 @@ Per [`docs/SPEC.md`](https://github.com/connabyss/trawl/blob/main/docs/SPEC.md) 
 
 ```sh
 npx --yes @vscode/vsce package
-code --install-extension trawl-0.1.0.vsix
+code --install-extension trawl-lang-0.1.0.vsix
 ```
 
 Or open this folder in VS Code and press **F5** to try the grammar in an Extension Development Host.
