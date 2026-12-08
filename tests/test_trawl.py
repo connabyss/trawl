@@ -823,6 +823,8 @@ def test_receipt_of_a_saved_sweep_spot_checks_blocks(tmp_path):
     assert r.returncode == 0 and r.stdout == interp(SWEEP_PROG), r.stderr
     r = trawl_cli("verify", str(rec), "--save", str(save), "--sample", "5", "--seed", "1")
     assert r.returncode == 0 and "re-ran 5 saved blocks" in r.stdout and "replayed 251" in r.stdout, r.stdout + r.stderr
+    rec0 = tmp_path / "seven0.receipt"
+    rec0.write_bytes(rec.read_bytes())
     # a pass from a few blocks must say it was only a spot check, not a full re-run
     assert "this was a spot check: 5 of 256 saved blocks" in r.stdout, r.stdout
     assert "same output, SPOT CHECK: 5 of 256 blocks re-run" in r.stdout, r.stdout  # on the ✓ line itself
@@ -839,6 +841,17 @@ def test_receipt_of_a_saved_sweep_spot_checks_blocks(tmp_path):
     rec.write_text(json.dumps(data), encoding="utf-8")
     r = trawl_cli("verify", str(rec), "--save", str(bad), "--sample", "256")
     assert r.returncode == 1 and "saved count 2, re-run count 1" in r.stdout, r.stdout
+    # a save written by another build of the compiler (the C it writes changed) still gets spot-checked
+    import trawl.cgen
+    from trawl.receipt import verify
+    real, said = trawl.cgen.to_c, []
+    try:
+        trawl.cgen.to_c = lambda *a, **k: real(*a, **k).replace("TRAWL_PROG_HASH \"", "TRAWL_PROG_HASH \"0")
+        assert verify(str(rec0), save=str(save), sample=5, seed=1, say=said.append), said
+    finally:
+        trawl.cgen.to_c = real
+    assert any("another build of the native compiler" in s for s in said), said
+    assert any("re-ran 5 saved blocks" in s for s in said), said
     # and a receipt with no save stamp at all can't vouch for any save file
     del data["save"]
     rec.write_text(json.dumps(data), encoding="utf-8")
@@ -1642,8 +1655,12 @@ def test_loops_get_a_fast_copy():
     assert "__builtin_add_overflow" in code and "goto S1" in code
     code = to_c(parse("0 1000 [ drop swap over + swap 1 - dup ] drop ."))
     assert "ls1_1" in code  # stack numbers kept in variables between passes
+    # a loop whose fast copy never polls still collects garbage left by an earlier loop, once, on the way in
+    code = to_c(parse("1 1000 [ swap 3 * swap 1 - dup ] drop drop 1000000 [ 1 - dup ] drop"))
+    assert re.search(r"if \(UNLIKELY\(gc_due\)\) gc_run\(sp\);\n\s*lf2 = ", code)
 
 
+@needs_cc
 @pytest.mark.parametrize("src", ["0 3 dup [ drop 100000000000000000000 dig . 1 - dup ] drop drop",
                                  "0 3 dup [ drop 7 100000000000000000000 bury 1 - dup ] drop drop"])
 def test_big_address_in_a_loop_stops_natively(natives, src):

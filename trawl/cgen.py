@@ -923,6 +923,9 @@ class Gen:
             _, L, pad = ln
             cells, written = self.loop_cells[L], self.loop_written[L]
             if kind == "pre":
+                if self.fast_copies and L not in self.allocs:
+                    # the fast copy never polls, so garbage left by an earlier loop is collected here first
+                    out.append(f"{pad}if (UNLIKELY(gc_due)) gc_run(sp);")
                 decls += [nm for _, nm in sorted(cells.items())]
                 out += [f"{pad}{nm} = bed[{c} + BED_OFF];" for c, nm in sorted(cells.items())]
             elif kind in ("post", "spill"):

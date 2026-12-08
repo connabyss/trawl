@@ -323,8 +323,11 @@ def verify(path, engine=None, save=None, sample=0, max_steps=50_000_000, seed=No
                 stamp, recs = read_save(save)
                 code = to_c(prog, main_path)
                 if f'#define TRAWL_PROG_HASH "{stamp}"' not in code:
-                    say(f"✗ {os.path.basename(save)} was written by a different program")
-                    return False
+                    # The receipt already ties this save file to this program (its sha256 above), and the
+                    # stamp also changes whenever the compiler writes different C for the same program. So
+                    # a save from an older Trawl still gets checked: the sampled blocks are re-run below.
+                    say(f"note: {os.path.basename(save)} was written by another build of the native compiler "
+                        "(an older or newer Trawl); checking its blocks anyway")
                 seed = random.randrange(1 << 30) if seed is None else seed
                 plan = Plan(recs, sample, seed)
             say(f"re-running it on the reference interpreter{first_took(r)}")
