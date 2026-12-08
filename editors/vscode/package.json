@@ -1,5 +1,5 @@
 {
-  "name": "trawl",
+  "name": "trawl-lang",
   "displayName": "Trawl",
   "description": "Syntax highlighting for Trawl, a tiny stack language for hunting patterns in whole numbers (and its older .tide programs).",
   "version": "0.1.0",

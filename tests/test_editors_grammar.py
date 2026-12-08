@@ -166,6 +166,8 @@ def test_extension_manifest_is_publishable():
 
     pkg = json.loads((folder / "package.json").read_text(encoding="utf-8"))
     assert pkg["publisher"] == "connabyss"
+    # Extension names are global on the Marketplace and "trawl" belongs to someone else's npm tool.
+    assert pkg["name"] == "trawl-lang", "the Marketplace refuses the name 'trawl'; keep 'trawl-lang' (same as PyPI)"
     assert tuple(pkg["contributes"]["languages"][0]["extensions"]) == lang.EXTENSIONS
     assert pkg["contributes"]["grammars"][0]["scopeName"] == _grammar()["scopeName"]
     for rel in (pkg["icon"], pkg["contributes"]["grammars"][0]["path"], pkg["contributes"]["languages"][0]["configuration"], "LICENSE"):
