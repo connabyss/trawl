@@ -756,6 +756,8 @@ class Gen:
                     return emit
                 if v.const is not None and not SMALL_MIN <= v.const <= SMALL_MAX:
                     put("rt_bury", True)()  # a big constant: both copies alike, and the reload checks the cells
+                elif addr.const is not None and not SMALL_MIN <= addr.const <= SMALL_MAX:  # a big address: f_bury only takes small ones
+                    f.op(f.capture(put("rt_bury", False)), f.capture(put("rt_bury", False)))
                 else:  # in the fast copy the number written is small, so the cells stay small
                     f.op(f.capture(put("rt_bury", False)), f.capture(put("f_bury", False)))
             else:
@@ -776,7 +778,10 @@ class Gen:
                         if check:
                             f.emit(f"if (FB({name} & 1)) BAIL_AFTER;")
                     return emit
-                f.op(f.capture(get("rt_dig", False)), f.capture(get("f_dig", True)))
+                # f_dig only takes a small address: a big constant one goes the safe way in both copies
+                big = addr.const is not None and not SMALL_MIN <= addr.const <= SMALL_MAX
+                fast = "rt_dig" if big else "f_dig"
+                f.op(f.capture(get("rt_dig", False)), f.capture(get(fast, True)))
                 f.push(Item(name))
             else:
                 f.push(f.temp(f"rt_dig({addr.expr})"))

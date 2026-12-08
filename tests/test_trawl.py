@@ -1642,3 +1642,19 @@ def test_loops_get_a_fast_copy():
     assert "__builtin_add_overflow" in code and "goto S1" in code
     code = to_c(parse("0 1000 [ drop swap over + swap 1 - dup ] drop ."))
     assert "ls1_1" in code  # stack numbers kept in variables between passes
+
+
+@pytest.mark.parametrize("src", ["0 3 dup [ drop 100000000000000000000 dig . 1 - dup ] drop drop",
+                                 "0 3 dup [ drop 7 100000000000000000000 bury 1 - dup ] drop drop"])
+def test_big_address_in_a_loop_stops_natively(natives, src):
+    # the native build's documented limit (SPEC: addresses below 2^62), kept inside a loop's fast copy
+    assert "seabed addresses must be smaller than 2^62" in natives(src, expect_error=True)
+
+
+def test_fast_copy_never_reads_a_big_address_as_small():
+    # f_dig and f_bury read their address as a small number: a big constant one (always past 2^62)
+    # could land on a real cell instead of the error, so both copies take it through rt_dig and rt_bury
+    from trawl.cgen import to_c
+    code = to_c(parse("0 3 dup [ drop 7 100000000000000000000 bury 100000000000000000000 dig . 1 - dup ] drop drop"))
+    assert not re.search(r"f_(dig|bury)\(K\[", code)
+    assert "rt_dig(K[" in code and "rt_bury(K[" in code
