@@ -1,0 +1,62 @@
+{
+  "repo_url": "https://github.com/connabyss/trawl",
+  "docs": [
+    "*.md",
+    "docs/**/*.md",
+    "examples/**/*.md",
+    "editors/**/*.md",
+    "playground/**/*.md",
+    "benchmarks/**/*.md"
+  ],
+  "skip": [
+    "releases/**",
+    "CHANGELOG.md"
+  ],
+  "versions": [
+    {
+      "source": "pyproject.toml",
+      "patterns": [
+        "trawl-lang==(\\d+\\.\\d+\\.\\d+)"
+      ]
+    },
+    {
+      "source": "editors/vscode/package.json",
+      "patterns": [
+        "trawl-lang-(\\d+\\.\\d+\\.\\d+)\\.vsix"
+      ]
+    }
+  ],
+  "cli": [
+    {
+      "commands": [
+        "trawl",
+        "python -m trawl"
+      ],
+      "sources": [
+        "trawl/**/*.py"
+      ]
+    }
+  ],
+  "run": {
+    "prefixes": [
+      "trawl run ",
+      "trawl fast "
+    ],
+    "timeout": 180,
+    "expect": [
+      {
+        "cmd": "trawl fast run_k4.trawl",
+        "prints": [
+          "count 53"
+        ]
+      },
+      {
+        "cmd": "trawl fast run_k3.trawl",
+        "prints": [
+          "count 3492"
+        ]
+      }
+    ]
+  },
+  "external_links": true
+}

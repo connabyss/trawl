@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The Docs Keeper starts it by name on the pull request it opens (GitHub doesn't start checks on those by itself).
+  workflow_dispatch:
 # Read-only token: the tests only need to check out the code.
 permissions:
   contents: read

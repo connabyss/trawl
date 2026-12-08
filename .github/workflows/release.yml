@@ -43,3 +43,5 @@ jobs:
           fi
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" --notes-file "$notes"
           gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$tag"
+          # and the Docs Keeper, so docs that no longer match the new version get one fix PR
+          gh workflow run docs-keeper.yml --repo "$GITHUB_REPOSITORY" --ref main
