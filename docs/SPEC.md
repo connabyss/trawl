@@ -7,7 +7,25 @@ disagree, the reference interpreter (`trawl run`) is right, and the native compi
 Trawl began as Tide, a language two Claude agents made up for fun in a Codespace, which
 they then used to explore patterns in the integers. Every Tide program runs unchanged in Trawl and prints the same thing.
 
+Two more pages go with this one: [grammar.ebnf](grammar.ebnf), the formal grammar, and
+[CONFORMANCE.md](CONFORMANCE.md), 39 programs with the exact output each must print. Both engines run every one of
+them on every build ([tests/test_conformance.py](../tests/test_conformance.py)), so an engine that disagrees fails
+CI.
+
+## How sure is each rule
+
+Every section below carries one of three tags, and some rules inside a section carry their own:
+
+- **proved**: follows from a short argument written right there, or from a published result that is named. No
+  proof assistant has checked it.
+- **tested**: the test suite checks it on every build, on both engines unless it says otherwise (`python -m pytest`;
+  the cases named are in [CONFORMANCE.md](CONFORMANCE.md)). A test is a strong check, not a proof.
+- **conjectured**: believed, with a reason given, but neither proved nor fully tested. Read these as known edges.
+
 ## 1. Reading a program
+
+**Tested.** Conformance T02, T11 to T14 and T38; the grammar is [grammar.ebnf](grammar.ebnf).
+
 
 A program is text. It is split into **tokens** at whitespace. There are four kinds:
 
@@ -27,16 +45,24 @@ A program is text. It is split into **tokens** at whitespace. There are four kin
 
 ## 2. Numbers
 
+**Tested**, with one rule **proved** (below). Property tests check `+ - * / % = <` against Python's own integers
+on numbers up to 40 digits, of both signs (`tests/test_properties.py`); conformance T01 to T05.
+
+
 Every value is a whole number of unlimited size. There are no fractions, floats, strings
 or booleans. Comparisons give `1` for true and `0` for false; `if` and loops treat any
 nonzero number as true.
 
 - `/` rounds toward minus infinity and `%` takes the sign of the divisor (so
   `-7 2 /` is `-4` and `-7 2 %` is `1`). For any `a` and nonzero `b`:
-  `a = (a b /) * b + (a b %)`.
+  `a = (a b /) * b + (a b %)`. **Proved:** `/` is defined as floor(a/b) and `%` as a - b·floor(a/b), so the
+  identity holds by definition, and `%` lands in `[0, b)` for `b > 0` and `(b, 0]` for `b < 0`.
 - Dividing by zero is an error.
 
 ## 3. The stack
+
+**Tested.** Conformance T06, T07.
+
 
 Words take their inputs from the top of the stack and leave their results there. Stack
 effects are written `( before -- after )`, top of the stack on the right.
@@ -53,6 +79,9 @@ effects are written `( before -- after )`, top of the stack on the right.
 
 ## 4. Arithmetic and comparison
 
+**Tested**, with `prime`, `spf` and `factorings` tagged one by one after the table. Conformance T08, T10.
+
+
 | Word | Effect |
 |---|---|
 | `+ - *` | `( a b -- a+b )`, `( a b -- a-b )`, `( a b -- a*b )` |
@@ -63,7 +92,24 @@ effects are written `( before -- after )`, top of the stack on the right.
 | `spf` | `( n -- p )` the smallest prime factor of `n` (`n >= 2`; `n` itself when `n` is prime, by the same test as `prime`). Fast when `n` has a small prime factor; a number whose two smallest prime factors both have 15 or more digits takes seconds, and 20 or more digits can take a very long time |
 | `factorings` | `( n -- count )` how many ways `n` is a product of whole numbers above 1, order ignored (OEIS A001055; `n >= 1`, and `1 factorings` is 1). `12 factorings` is 4: 12, 2·6, 3·4, 2·2·3. It factors `n` (as `spf` does) and counts from the exponents alone, remembering every exponent pattern it has counted. Exact for any size; slow when `n` has many distinct prime factors with large exponents |
 
+**How sure:**
+
+- `prime`, below 3317044064679887385961981: **proved**, by a published computation. Sorenson and Webster (2015,
+  "Strong pseudoprimes to twelve prime bases", Mathematics of Computation 86, 2017) found that number to be the
+  smallest composite that passes strong tests to all of the first 13 primes; below it, those tests are exact.
+- `prime`, from that number up: **conjectured.** It is a probable-prime test to the first 20 primes. No composite
+  that passes all 20 is known to us, but some exist, and one can be built on purpose.
+- `spf`: as sure as `prime` on the number it ends with (it says `n` itself when `prime` says `n` is prime), and
+  **tested** against trial division (`tests/test_trawl.py`).
+- `factorings`: **proved** that counting from the exponents alone is right (how many ways a number splits into
+  factors depends only on how many times each prime goes into it, not on which primes they are), and **tested**
+  against a brute-force count (`tests/test_trawl.py`).
+
 ## 5. Digits in any base
+
+**Proved** (the two remainder rules) and **tested** (property tests on any size, both signs, bases 2 to 36;
+conformance T09).
+
 
 These are Trawl's own words, the ones the research ran on.
 
@@ -74,7 +120,14 @@ These are Trawl's own words, the ones the research ran on.
 
 `1234 10 digsum` is 10. `1234 10 altsum` is 2. `255 2 digsum` is 8 (the number of 1 bits).
 
+**Proved:** write `abs(x)` as the sum of d_i · base^i. Since base = 1 + (base - 1), every base^i leaves 1 after
+dividing by `base - 1`, so `abs(x)` and its digit sum leave the same remainder. Since base = (base + 1) - 1, base^i
+leaves (-1)^i after dividing by `base + 1`, so `abs(x)` and units - tens + hundreds - ... leave the same remainder.
+
 ## 6. Printing
+
+**Tested.** Conformance T11, T20, T26.
+
 
 | Word | Effect | Prints |
 |---|---|---|
@@ -89,6 +142,9 @@ When a program finishes, a newline is printed.
 
 ## 7. Control
 
+**Tested.** Conformance T15 to T17.
+
+
 - `cond if A then` runs `A` when `cond` is nonzero. `cond if A else B then` picks one.
   `if` removes `cond`.
 - `[ A ]` is a loop: **while the top of the stack is nonzero, run `A`**. The top is
@@ -100,6 +156,9 @@ cond [ drop  A  cond ] drop        # while cond: A
 ```
 
 ## 8. Words of your own
+
+**Tested.** Conformance T18, T19, T28, T29, T37.
+
 
 `: name body ;` defines a word. Words can call themselves and each other. A word can be
 defined again later; from then on the new meaning is used, also by words defined before it.
@@ -117,6 +176,9 @@ or from the standard library. See [STDLIB.md](STDLIB.md).
 
 ## 9. The seabed
 
+**Tested.** Conformance T20.
+
+
 The seabed is memory: numbered cells, every one starting at 0. Addresses are any whole
 number (the native build needs them below 2^62 in size).
 
@@ -132,6 +194,9 @@ fixed addresses inside loops are kept in CPU registers.
 
 ## 10. Echo: has this happened before?
 
+**Tested.** Conformance T21, T22.
+
+
 | Word | Effect | |
 |---|---|---|
 | `echo` | `( lo hi -- k )` | look at seabed cells `lo..hi`. If they have looked exactly like this at an earlier `echo`, push how many echoes ago that was (the length of the loop); otherwise push 0. Either way, remember this picture. At most 16777216 cells at once. |
@@ -141,6 +206,9 @@ With `echo`, a program can find for itself when a system (a reef, a deck, a ferr
 repeating, and how long the repeat is.
 
 ## 11. Worlds: guess, and rewind when wrong
+
+**Tested.** Conformance T23 to T25 and T39.
+
 
 | Word | Effect | |
 |---|---|---|
@@ -162,12 +230,20 @@ stops with an error.
 
 ## 12. Pearls: remembered answers
 
+**Tested.** Conformance T26.
+
+
 `pearl name` makes the word `name` remember answers. A pearled word must take one number
 and leave one (a run stops with an error the first time it doesn't); after `pearl name`, asking it the same number again gives the remembered
 answer without running it. Pearls work through recursion, so
 `: fib dup 2 < if else dup 1 - fib swap 2 - fib + then ; pearl fib` makes `90 fib` instant.
 
 ## 13. Sweep: every n, on every core
+
+**Tested** (one core: conformance T27; many cores and `--save`: `tests/test_trawl.py` checks the output
+matches one core byte for byte, and that a stopped run resumes). The safety rule further down is a promise the
+program makes, not something either engine checks.
+
 
 `lo hi sweep name` runs the word `name` on every n from `lo` up to `hi - 1`, in order, and
 leaves how many of them gave a nonzero answer. `name` must be one of your own words, it must
@@ -208,6 +284,9 @@ interpreter (`trawl run`) always runs sweeps in order, on one core.
 
 ## 14. Errors
 
+**Tested**, word for word, on both engines. Conformance T30 to T39.
+
+
 Errors stop the program and print one line starting with `~`. The wording is part of the
 language and the same in both engines, for example:
 
@@ -225,6 +304,10 @@ language and the same in both engines, for example:
 
 ## 15. The two engines
 
+**Proved** (the stuck-loop rule), **tested** (everything both engines print) and **conjectured** (that they
+agree on every program, not only the tested ones). Details below.
+
+
 **`trawl run`** (reference interpreter, Python) checks two extra things:
 
 - **Stuck loops.** Trawl is deterministic, so a loop that comes back to the exact same sea
@@ -234,6 +317,9 @@ language and the same in both engines, for example:
   the picture), what pearls remember, what `echo` remembers and where `wave` is on its guesses. It is only taken while stack, seabed and `echo`'s memory hold at most 256
   numbers between them; a bigger sea, or a loop that never repeats exactly (one that calls
   `echo` or `wave` each pass never does), runs until the step limit stops it.
+  **Proved:** a run is deterministic, so if everything the next pass can see is the same as at an earlier pass,
+  every pass after it repeats the passes in between, forever. That the picture really holds everything a pass can
+  see is **tested** (`tests/test_trawl.py`, the stuck-loop tests), not proved.
 - **A step limit** (50 million by default; `--max-steps N`).
 
 **`trawl fast` / `trawl build`** (native compiler, through C) skip both checks, for speed.
@@ -250,4 +336,6 @@ They also differ in a few edges that don't change any correct program's output:
 Without the stuck-loop check and the step limit, a stuck loop makes a native build run forever, so
 try a new program on `trawl run` first. Everything else (results, printed text, error
 messages) is the same, and the test suite
-checks that on every example and every old Tide program.
+checks that on every example, every old Tide program and every program in [CONFORMANCE.md](CONFORMANCE.md).
+That the engines agree on *every* program is **conjectured**: the cases above are the evidence, and a disagreement
+is a bug in the compiler.

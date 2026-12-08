@@ -79,6 +79,8 @@ You need Python 3.10 or newer and gcc or clang (the native half of the tests com
 | `trawl/lib/` | the standard library, written in Trawl |
 | `tests/test_trawl.py` | the test suite |
 | `tests/programs/` | old Tide programs and the exact output each must print |
+| `docs/CONFORMANCE.md` | programs with the exact output each must print; `tests/test_conformance.py` runs them on both engines |
+| `docs/grammar.ebnf` | the formal grammar |
 | `playground/` | the browser playground. `playground/build.py` builds `index.html` from the interpreter |
 | `tests/playground/` | browser tests for the playground |
 

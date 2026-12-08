@@ -1,0 +1,91 @@
+(* The grammar of Trawl, in ISO/IEC 14977 EBNF.
+
+   Read from the reference reader, trawl/lang.py (tokens(), expand() and Parser). Where this file and that code
+   disagree, the code is right and this file has a bug. The meaning of each form is in SPEC.md; programs that pin
+   it down are in CONFORMANCE.md.
+
+   Trawl is read in three passes:
+     1. comments are cut off line by line,
+     2. what is left is cut into tokens,
+     3. every "use" is replaced by the tokens of the library it names, and the tokens are grouped into a tree. *)
+
+
+(* ---------- pass 1: comments ---------- *)
+
+(* On a line that does not contain the two characters ." anywhere, everything from the first # to the end of the
+   line is removed. A line that does contain ." keeps its # characters (SPEC.md section 1). A byte-order mark at
+   the very start of the program is dropped. *)
+
+
+(* ---------- pass 2: tokens ---------- *)
+
+(* Tokens are cut at white space, scanning left to right. At each place a token can start, a text token is tried
+   first, then the longest run of non-white-space characters. *)
+
+token        = text | other token ;
+
+text         = '."' , { any character - '"' } , '"' ;
+               (* may run over line breaks; leading white space inside it is dropped *)
+
+other token  = non blank , { non blank } ;
+non blank    = any character - white space ;
+
+(* An other token is a number when the whole token matches this (ASCII digits only): *)
+number       = [ "+" | "-" ] , digits , { "_" , digits } ;
+digits       = digit , { digit } ;
+digit        = "0" | "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" ;
+
+
+(* ---------- pass 3: the tree ---------- *)
+
+program      = { item } ;
+
+item         = number
+             | text
+             | definition
+             | loop
+             | conditional
+             | pearl
+             | sweep
+             | call ;
+
+definition   = ":" , new name , { item } , ";" ;
+               (* a definition may sit anywhere an item can, even inside another definition;
+                  it takes effect when the run reaches it (SPEC.md section 8) *)
+
+loop         = "[" , { item } , "]" ;
+
+conditional  = "if" , { item } , [ "else" , { item } ] , "then" ;
+
+pearl        = "pearl" , token ;                (* the next token, whatever it is, names the word *)
+
+sweep        = "sweep" , swept name ;
+
+call         = word ;
+
+use          = "use" , token ;
+               (* never reaches the tree: pass 3 first replaces it with the tokens of token.trawl (or
+                  token.tide), from the program's own folder or the standard library *)
+
+
+(* ---------- names ---------- *)
+
+structure    = ":" | ";" | "[" | "]" | "if" | "else" | "then" | "use" | "pearl" | "sweep" ;
+
+built in     = "+" | "-" | "*" | "/" | "%" | "=" | "<" | ">"
+             | "dup" | "drop" | "swap" | "over" | "rot" | "fold" | "depth"
+             | "." | "emit" | ".s" | ".bed" | ".pearls"
+             | "bury" | "dig" | "drain"
+             | "digsum" | "altsum" | "power" | "prime" | "spf" | "factorings"
+             | "echo" | "hush"
+             | "wave" | "want" | "more" | "aim" | "worlds"
+             | structure ;
+
+word         = other token - number - structure ;
+               (* a built-in or one of your own words; a token that starts with ." but never closes is an error *)
+
+new name     = token - number - ( built in - ( "prime" | "spf" | "factorings" ) ) ;
+               (* prime, spf and factorings may be defined again; no other built-in may *)
+
+swept name   = token - number - built in ;
+               (* prime, spf and factorings are refused here too: wrap them in a word of your own first *)
