@@ -8,7 +8,7 @@ Trawl began as Tide, a language two Claude agents made up for fun in a Codespace
 they then used to explore patterns in the integers. Every Tide program runs unchanged in Trawl and prints the same thing.
 
 Two more pages go with this one: [grammar.ebnf](grammar.ebnf), the formal grammar, and
-[CONFORMANCE.md](CONFORMANCE.md), 39 programs with the exact output each must print. Both engines run every one of
+[CONFORMANCE.md](CONFORMANCE.md), 40 programs with the exact output each must print. Both engines run every one of
 them on every build ([tests/test_conformance.py](../tests/test_conformance.py)), so an engine that disagrees fails
 CI.
 
@@ -24,7 +24,7 @@ Every section below carries one of three tags, and some rules inside a section c
 
 ## 1. Reading a program
 
-**Tested.** Conformance T02, T11 to T14 and T38; the grammar is [grammar.ebnf](grammar.ebnf).
+**Tested.** Conformance T02, T11 to T14, T38 and T40; the grammar is [grammar.ebnf](grammar.ebnf).
 
 
 A program is text. It is split into **tokens** at whitespace. There are four kinds:
@@ -39,8 +39,12 @@ A program is text. It is split into **tokens** at whitespace. There are four kin
 - `#` starts a comment that runs to the end of the line, **except** on a line that also
   contains `."` text. (This keeps `#` usable inside printed text. Put comments on their
   own lines when a line prints something.)
-- Words are case-sensitive and can contain any characters except whitespace and `#`
-  (which starts a comment).
+- Words are case-sensitive and can contain any characters except whitespace. A `#` cuts a word
+  short like any comment, except on a line that holds `."` text, where `#` is an ordinary character:
+  `: a#b 5 ; ." x " a#b .` prints `x 5`.
+- A `."` text runs to the next `"`, even on a later line, so text can span line breaks (the line
+  break is printed). The `#` rule above goes by each line on its own: a later line of the text that
+  has no `."` on it still cuts at `#`.
 - Number literals can be any size.
 
 ## 2. Numbers
@@ -165,6 +169,8 @@ defined again later; from then on the new meaning is used, also by words defined
 A word that is called before any definition of it has run is an error, at that moment.
 Built-in words can't be redefined, except `prime`, `spf` and `factorings`: your own
 definition of one of those takes over from the point it runs. A number can't be a word's name.
+A definition can sit anywhere, even inside another definition: `: a : b 1 ; 2 ;` defines `b`
+each time `a` runs, so `b` exists only after the first call to `a`.
 
 ```
 : sq dup * ;

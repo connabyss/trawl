@@ -132,7 +132,7 @@ use orbits
 
 The full definition is in [docs/SPEC.md](https://github.com/connabyss/trawl/blob/main/docs/SPEC.md), with every rule tagged
 proved, tested or conjectured, a formal grammar in [docs/grammar.ebnf](https://github.com/connabyss/trawl/blob/main/docs/grammar.ebnf),
-and 39 programs with the exact output each must print in [docs/CONFORMANCE.md](https://github.com/connabyss/trawl/blob/main/docs/CONFORMANCE.md)
+and 40 programs with the exact output each must print in [docs/CONFORMANCE.md](https://github.com/connabyss/trawl/blob/main/docs/CONFORMANCE.md)
 (both engines run all of them on every build). The library is in
 [docs/STDLIB.md](https://github.com/connabyss/trawl/blob/main/docs/STDLIB.md), and what Trawl borrows from Forth and others (and what
 it adds) in [docs/PRIOR_ART.md](https://github.com/connabyss/trawl/blob/main/docs/PRIOR_ART.md).

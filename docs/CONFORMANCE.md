@@ -503,3 +503,15 @@ Spec: §11, §14.
 ```error
 ~ every world sank (9 of them). the sea has no answer.
 ```
+
+## T40. `#` is an ordinary character on a line with text
+
+Spec: §1. This line holds `."` text, so `#` is part of the word `a#b`, not a comment.
+
+```trawl
+: a#b 5 ; ." x " a#b .
+```
+
+```output
+x 5 
+```
