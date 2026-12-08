@@ -152,10 +152,13 @@ def save_check(data):
     return h
 
 
-def read_save(path):
-    """The header stamp and the finished blocks of a native save file, keyed by (sweep, lo, hi, a, b)."""
-    with open(path, "rb") as fh:
-        data = fh.read()
+def read_save(path, data=None):
+    """The header stamp and the finished blocks of a native save file, keyed by (sweep, lo, hi, a, b).
+
+    Pass `data` (the file's bytes, already read) to parse exactly the bytes that were checked."""
+    if data is None:
+        with open(path, "rb") as fh:
+            data = fh.read()
     nl = data.find(b"\n")
     head = data[:nl].decode("ascii", "replace").split() if nl >= 0 else []
     if len(head) != 3 or head[:2] != ["trawl-save", "2"]:
@@ -320,7 +323,7 @@ def verify(path, engine=None, save=None, sample=0, max_steps=50_000_000, seed=No
                     say(f"✗ {os.path.basename(save)} is not the save file this receipt was made with")
                     return False
                 from .cgen import to_c
-                stamp, recs = read_save(save)
+                stamp, recs = read_save(save, data)  # the same bytes the sha256 above checked
                 code = to_c(prog, main_path)
                 if f'#define TRAWL_PROG_HASH "{stamp}"' not in code:
                     # The receipt already ties this save file to this program (its sha256 above), and the

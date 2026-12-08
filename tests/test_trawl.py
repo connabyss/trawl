@@ -852,6 +852,26 @@ def test_receipt_of_a_saved_sweep_spot_checks_blocks(tmp_path):
         trawl.cgen.to_c = real
     assert any("another build of the native compiler" in s for s in said), said
     assert any("re-ran 5 saved blocks" in s for s in said), said
+    # the blocks checked are the very bytes the receipt's sha256 vouched for, read once (a file
+    # swapped between two reads can't slip its blocks in)
+    import builtins
+    import io
+    real_open, opens = builtins.open, []
+
+    def swapping_open(f, mode="r", *a, **k):
+        if str(f) == str(save) and "b" in mode:
+            opens.append(f)
+            if len(opens) > 1:
+                return io.BytesIO(bad.read_bytes())
+        return real_open(f, mode, *a, **k)
+    bad = tmp_path / "swapped.sav"
+    bad.write_bytes(rewrite_block(save.read_bytes(), b"B 0 0 3000 0 11 2", b"7 "))
+    builtins.open, said = swapping_open, []
+    try:
+        ok = verify(str(rec0), save=str(save), sample=256, seed=1, say=said.append)
+    finally:
+        builtins.open = real_open
+    assert ok and len(opens) == 1, (opens, said)
     # and a receipt with no save stamp at all can't vouch for any save file
     del data["save"]
     rec.write_text(json.dumps(data), encoding="utf-8")
