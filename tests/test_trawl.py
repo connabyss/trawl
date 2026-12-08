@@ -649,7 +649,7 @@ def test_old_tide_program_interpreter(prog):
 
 # ---------------------------------------------------------------- examples
 
-QUICK_EXAMPLES = ["hello", "whirlpools", "reef", "queens", "route", "pearls", "kaprekar", "amicable", "armstrong", "palprimes", "happy", "perfect"]
+QUICK_EXAMPLES = ["hello", "whirlpools", "reef", "queens", "route", "pearls", "kaprekar", "amicable", "armstrong", "palprimes", "happy", "perfect", "collatz"]
 
 
 @needs_cc

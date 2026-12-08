@@ -47,9 +47,10 @@ def test_the_page_has_its_cases():
 
 def run_case(cmd, blocks, tmp_path):
     (tmp_path / "program.trawl").write_text(blocks["trawl"], encoding="utf-8", newline="\n")
-    # this checkout's trawl, even when it isn't installed (Bite runs the tests on a copy of the code)
-    env = dict(os.environ, PYTHONPATH=os.pathsep.join([str(ROOT.resolve())] + ([os.environ["PYTHONPATH"]] if os.environ.get("PYTHONPATH") else [])))
-    r = subprocess.run([sys.executable, "-m", "trawl", cmd, "program.trawl"], cwd=tmp_path, env=env, capture_output=True, timeout=600)
+    # PYTHONPATH: run this checkout's trawl, not an installed one (Bite runs the tests on a copy with none installed)
+    env = {**os.environ, "PYTHONPATH": str(ROOT.resolve())}
+    r = subprocess.run([sys.executable, "-m", "trawl", cmd, "program.trawl"], cwd=tmp_path, capture_output=True,
+                       timeout=600, env=env)
     stdout, stderr = r.stdout.decode("utf-8"), r.stderr.decode("utf-8").replace("\r\n", "\n")
     if "error" in blocks:
         assert r.returncode != 0, f"it should have stopped with an error, but printed {stdout!r}"

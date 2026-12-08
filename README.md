@@ -1,31 +1,31 @@
 # Trawl
 
-<sub>Read this in: [Tiếng Việt](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.vi.md) · [Español](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.es.md) · [简体中文](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.zh-CN.md) · [日本語](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.ja.md) · [Português (Brasil)](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.pt-BR.md) · [한국어](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.ko.md)</sub>
-
-[![Tests](https://img.shields.io/github/actions/workflow/status/connabyss/trawl/test.yml?branch=main&label=tests&labelColor=0c2c1f)](https://github.com/connabyss/trawl/actions/workflows/test.yml)
-[![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/connabyss/trawl?label=openssf%20scorecard&labelColor=0c2c1f)](https://scorecard.dev/viewer/?uri=github.com/connabyss/trawl)
-[![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17427/badge)](https://www.bestpractices.dev/en/projects/17427)
-
 **A small language for searching for patterns in the integers.** Iterate a rule, watch where it
 goes, find the loops, search for the first number with a property. Every number is an exact
 whole number of any size. Loops prove when they are stuck, one word detects when the state
 repeats, and searches can guess and rewind. A native compiler (through C) makes the long
 searches fast.
 
-<p align="center"><img src="https://raw.githubusercontent.com/connabyss/trawl/main/media/search.svg" width="760" alt="trawl fast prints the first eight terms of OEIS A343507, from Erdős problem 727, in about 10 seconds of real time. a(10) to a(12) were found in November 2026 and are now in the OEIS."></p>
+<p align="center"><img src="https://raw.githubusercontent.com/connabyss/trawl/main/media/search.svg" width="760" alt="Animated, in real time: trawl fast prints the terms of OEIS A343507, from Erdős problem 727, one at a time, and reaches the eighth, 159329607, in about 10 seconds. a(10) to a(12) were found in November 2026 and are now in the OEIS."></p>
+
+[![Tests](https://img.shields.io/github/actions/workflow/status/connabyss/trawl/test.yml?branch=main&label=tests&labelColor=0c2c1f)](https://github.com/connabyss/trawl/actions/workflows/test.yml)
+[![PyPI](https://img.shields.io/pypi/v/trawl-lang?label=pypi&labelColor=0c2c1f)](https://pypi.org/project/trawl-lang/)
+[![VS Code Marketplace](https://img.shields.io/visual-studio-marketplace/v/connabyss.trawl-lang?label=vs%20code&labelColor=0c2c1f)](https://marketplace.visualstudio.com/items?itemName=connabyss.trawl-lang)
+[![Open VSX](https://img.shields.io/open-vsx/v/connabyss/trawl-lang?label=open%20vsx&labelColor=0c2c1f)](https://open-vsx.org/extension/connabyss/trawl-lang)
 
 ## Try it in 30 seconds
 
 **No install:** [open the playground](https://connabyss.github.io/trawl/) and press Run. It runs Trawl right in the
-page. Want `trawl fast` too? [Open it in a Codespace](https://codespaces.new/connabyss/trawl?quickstart=1), where
-Trawl and a C compiler are already installed.
+page. Want `trawl fast` too? [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://codespaces.new/connabyss/trawl?quickstart=1)
+gives you Trawl, a C compiler and the editor colors, ready in the browser.
 
 Or on your own machine:
 
 ```
-git clone https://github.com/connabyss/trawl && cd trawl
-pip install .
+pip install trawl-lang
 ```
+
+(To work on Trawl itself: `git clone https://github.com/connabyss/trawl && cd trawl && pip install -e .`)
 
 Save this as `rivers.trawl`. It follows the rule x -> x + (digit sum of x)^2:
 
@@ -188,6 +188,29 @@ exactly what the program printed (`TRAWL_PROGRESS=0` turns it off).
 To check one of the results above yourself, or to rerun someone else's check, open a case:
 [CASES.md](https://github.com/connabyss/trawl/blob/main/CASES.md) has the steps and the list so far.
 
+## A real language, with receipts
+
+- **A spec that says how sure it is.** [docs/SPEC.md](https://github.com/connabyss/trawl/blob/main/docs/SPEC.md) tags
+  every rule proved, tested or conjectured. The [grammar](https://github.com/connabyss/trawl/blob/main/docs/grammar.ebnf)
+  is formal EBNF, and both engines run the 40
+  [conformance programs](https://github.com/connabyss/trawl/blob/main/docs/CONFORMANCE.md) on every build.
+- **Installs like any language.** `pip install trawl-lang` from [PyPI](https://pypi.org/project/trawl-lang/), published
+  straight from GitHub Actions with Trusted Publishing and no token anywhere.
+- **Editor colors.** Install **Trawl** from the
+  [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=connabyss.trawl-lang) or
+  [Open VSX](https://open-vsx.org/extension/connabyss/trawl-lang) (VSCodium, Cursor and others), for `.trawl` and the
+  older `.tide` programs. A test fails if the language gets a word the colors don't know.
+- **Two engines that must agree.** The interpreter defines the language, the compiler has to print exactly the same
+  thing, and CI checks both on Linux, macOS and Windows.
+- **Real math, reproduced.** The three newest terms of OEIS [A343507](https://oeis.org/A343507), from Erdős problem
+  727, came out of the work that became Trawl, and Trawl's own search finds all three again
+  ([the story](#where-it-came-from-erdős-problem-727)).
+- **Run like a serious project.** [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17427) passing and
+  [Scorecard](https://scorecard.dev/viewer/?uri=github.com/connabyss/trawl) on every merge.
+
+  [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17427/badge)](https://www.bestpractices.dev/projects/17427)
+  [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/connabyss/trawl?label=openssf%20scorecard)](https://scorecard.dev/viewer/?uri=github.com/connabyss/trawl)
+
 ## Tests
 
 ```
@@ -202,3 +225,5 @@ and the issues marked **good first issue**.
 ## License
 
 MIT. See [LICENSE](https://github.com/connabyss/trawl/blob/main/LICENSE).
+
+<sub>Read this in: [Tiếng Việt](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.vi.md) · [Español](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.es.md) · [简体中文](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.zh-CN.md) · [日本語](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.ja.md) · [Português (Brasil)](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.pt-BR.md) · [한국어](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.ko.md)</sub>
