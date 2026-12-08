@@ -3,7 +3,8 @@ name: release
 # Releasing is automatic, and merging is the only trigger: when a merge into main brings a pyproject.toml version
 # that has no tag yet AND a notes file releases/v<version>.md, this creates that GitHub release from the merge
 # commit, with that file as its notes. Every other merge does nothing. No notes file, no release, so a version
-# bump alone never publishes anything by surprise. Trawl isn't on PyPI, so this only makes the GitHub release.
+# bump alone never publishes anything by surprise. After the release, it starts publish.yml, which puts that version on
+# PyPI (a release made with the workflow's token doesn't start other workflows by itself).
 on:
   push:
     branches: [main]
@@ -19,6 +20,7 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write  # to create the tag and the release
+      actions: write   # to start publish.yml on the new tag
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -40,3 +42,4 @@ jobs:
             exit 1
           fi
           gh release create "$tag" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "$tag" --notes-file "$notes"
+          gh workflow run publish.yml --repo "$GITHUB_REPOSITORY" --ref main -f tag="$tag"

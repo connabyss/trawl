@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=61"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,12 +8,19 @@ version = "0.2.0"
 description = "Trawl: a small language for hunting patterns in the integers, with a native compiler"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = "MIT"
+license-files = ["LICENSE"]
 classifiers = [
   "Programming Language :: Python :: 3",
   "Topic :: Scientific/Engineering :: Mathematics",
   "Topic :: Software Development :: Compilers",
 ]
+
+[project.urls]
+Homepage = "https://github.com/connabyss/trawl"
+Playground = "https://connabyss.github.io/trawl/"
+Spec = "https://github.com/connabyss/trawl/blob/main/docs/SPEC.md"
+Issues = "https://github.com/connabyss/trawl/issues"
 
 [project.optional-dependencies]
 test = ["pytest", "pytest-xdist", "hypothesis"]

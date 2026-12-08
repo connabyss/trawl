@@ -1,0 +1,74 @@
+name: publish
+
+# Puts Trawl on PyPI (pipx install trawl-lang) when a release is published. No token: PyPI trusts this workflow
+# directly (Trusted Publishing, set up once on pypi.org for connabyss/trawl, workflow publish.yml, environment pypi).
+# release.yml starts it by name on the new tag, since a release made by a workflow's token doesn't send the
+# "published" event. It can also be started by hand with a tag, to put an existing release on PyPI.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to publish, like v0.2.0"
+        required: true
+
+# Read-only by default; only the publish job gets the one extra right PyPI needs (id-token).
+permissions:
+  contents: read
+
+concurrency: publish
+
+jobs:
+  build:
+    if: github.repository == 'connabyss/trawl'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ inputs.tag || github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Check the tag matches the version in pyproject.toml
+        run: |
+          version=$(python -c "import tomllib; print(tomllib.load(open('pyproject.toml','rb'))['project']['version'])")
+          if [ "${TAG#v}" != "$version" ]; then
+            echo "::error::Tag $TAG doesn't match version $version in pyproject.toml"
+            exit 1
+          fi
+      - run: python -m pip install --require-hashes -r .github/requirements/publish.txt
+      - run: python -m build
+      - run: python -m twine check --strict dist/*
+      - name: Smoke test the wheel (installs it and runs one example)
+        run: |
+          python -m venv /tmp/smoke
+          /tmp/smoke/bin/pip install dist/*.whl
+          cd /tmp && /tmp/smoke/bin/trawl run "$GITHUB_WORKSPACE/examples/a343507_first8.trawl"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/p/trawl-lang
+    permissions:
+      id-token: write  # PyPI checks this run comes from connabyss/trawl's publish.yml
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086  # v1.14.3
+        with:
+          skip-existing: true  # a hand-made release and release.yml can both start this; the second is a no-op
