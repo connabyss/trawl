@@ -29,6 +29,8 @@ text         = '."' , { any character - '"' } , '"' ;
 
 other token  = non blank , { non blank } ;
 non blank    = any character - white space ;
+any character = ? any Unicode character ? ;
+white space  = ? a space, tab, line break or other Unicode white space ? ;
 
 (* An other token is a number when the whole token matches this (ASCII digits only): *)
 number       = [ "+" | "-" ] , digits , { "_" , digits } ;
@@ -81,11 +83,12 @@ built in     = "+" | "-" | "*" | "/" | "%" | "=" | "<" | ">"
              | "wave" | "want" | "more" | "aim" | "worlds"
              | structure ;
 
-word         = other token - number - structure ;
+word         = other token - ( number | structure ) ;
                (* a built-in or one of your own words; a token that starts with ." but never closes is an error *)
 
-new name     = token - number - ( built in - ( "prime" | "spf" | "factorings" ) ) ;
-               (* prime, spf and factorings may be defined again; no other built-in may *)
+new name     = ( token - ( number | built in ) ) | yours wins ;
+yours wins   = "prime" | "spf" | "factorings" ;
+               (* these three built-ins may be defined again; no other built-in may *)
 
-swept name   = token - number - built in ;
+swept name   = token - ( number | built in ) ;
                (* prime, spf and factorings are refused here too: wrap them in a word of your own first *)

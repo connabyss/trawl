@@ -45,7 +45,7 @@ A program is text. It is split into **tokens** at whitespace. There are four kin
 
 ## 2. Numbers
 
-**Tested**, with one rule **proved** (below). Property tests check `+ - * / % = <` against Python's own integers
+**Tested**, with one rule **proved** (below). Interpreter property tests check `+ - * / % = <` against Python's own integers
 on numbers up to 40 digits, of both signs (`tests/test_properties.py`); conformance T01 to T05.
 
 
@@ -107,8 +107,8 @@ effects are written `( before -- after )`, top of the stack on the right.
 
 ## 5. Digits in any base
 
-**Proved** (the two remainder rules) and **tested** (property tests on any size, both signs, bases 2 to 36;
-conformance T09).
+**Proved** (the two remainder rules) and **tested** (interpreter property tests with magnitudes up to 10^40, both
+signs, bases 2 to 36; conformance T09 on both engines).
 
 
 These are Trawl's own words, the ones the research ran on.
