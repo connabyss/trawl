@@ -6,10 +6,14 @@ machine, one core each: Linux, Intel Xeon at 2.3 GHz, gcc 13 at `-O2`, PARI/GP 2
 
 | Search | C | Trawl | PARI/GP |
 |---|---|---|---|
-| **A343507**, m = 10, n in (3·10^9, 3.3·10^9]: log sieve + exact check | 2.6 s | 7.7 s | 216 s * |
-| **Collatz records** below 10^7 (A006877) | 3.0 s | 7.0 s | 386 s |
+| **A343507**, m = 10, n in (3·10^9, 3.3·10^9]: log sieve + exact check | 2.3 s | 5.3 s § | 216 s * |
+| **Collatz records** below 10^7 (A006877) | 2.1 s | 4.3 s § | 386 s |
 | **Powers of 2 with no digit 0**, n ≤ 30000 (A007377) | 0.05 s | 0.14 s † | 7.2 s |
 | **Erdős 727, k = 4 family**, t < 5000 | 1.1 s ‡ | **0.05 s** | 0.7 s |
+
+§ Measured again on 2026-12-08 after the compiler learned fast loop copies (below), best of 5
+runs taken in turn with the C program on a busy machine of the same class. Before them the same
+programs took 8.1 s and 5.1 s there, next to the same C times.
 
 \* PARI took 21.6 s for a tenth of the slice. Its sieve is linear, so 216 s is that time × 10.
 † The same Trawl program checking one digit at a time instead of nine takes 0.72 s. (Both were
@@ -44,8 +48,11 @@ left off.
 
 ## What this says
 
-- **On loop-heavy searches, Trawl is 28 to 55 times faster than PARI/GP and 2.2 to 3 times
-  slower than hand-written C.** The gap to C comes from the tag check on every number (each one
+- **On loop-heavy searches, Trawl is 28 to 55 times faster than PARI/GP and about 2 to 2.5 times
+  slower than hand-written C.** Each loop is compiled twice: a fast copy that treats every number as
+  small (one add and an overflow check, as in C) and the plain copy it jumps to the moment a number
+  outgrows 62 bits. That took the A343507 search from 3.6 to 2.3 times C. What is left is the
+  8-byte cell (C sieves bytes), checks on seabed addresses and stack traffic. Before that, the gap came from the tag check on every number (each one
   might have grown into a big integer) and the stack traffic around calls.
 - **On big-number digit work, Trawl is about 3 times slower than C.** The C program keeps 2^n in
   base 10^9 and looks at the low digits directly. Trawl divides the whole big number each time,

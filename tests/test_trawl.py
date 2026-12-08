@@ -37,13 +37,13 @@ def interp(src, file="<program>", **kw):
 class Native:
     """Build and run programs natively, caching executables by source."""
 
-    def __init__(self, tmp):
-        self.tmp, self.n = tmp, 0
+    def __init__(self, tmp, **opts):
+        self.tmp, self.n, self.opts = tmp, 0, opts
 
     def __call__(self, src, file="<program>", expect_error=False):
         self.n += 1
         exe = os.path.join(self.tmp, f"p{self.n}" + (".exe" if os.name == "nt" else ""))
-        build(parse(src, file), exe, file)
+        build(parse(src, file), exe, file, **self.opts)
         r = subprocess.run([exe], capture_output=True, text=True, encoding="utf-8", timeout=600)
         if expect_error:
             assert r.returncode != 0, r.stdout
@@ -57,14 +57,28 @@ def native(tmp_path_factory):
     return Native(str(tmp_path_factory.mktemp("native")))
 
 
-ENGINES = ["interp", pytest.param("native", marks=needs_cc)]
+# The native build writes each loop twice: a fast copy for small numbers and the safe copy it hands
+# over to (cgen.py, Fn.op). "handover" builds make the fast copy hand over at every 3rd check, at
+# spots all through each loop, so every test also proves the hand-over keeps the output the same.
+@pytest.fixture(scope="session")
+def handover(tmp_path_factory):
+    return Native(str(tmp_path_factory.mktemp("handover")), bail_every=3)
+
+
+ENGINES = ["interp", pytest.param("native", marks=needs_cc), pytest.param("handover", marks=needs_cc)]
+
+
+@pytest.fixture(params=["native", "handover"])
+def natives(request, native, handover):
+    """Both native builds: the usual one and the one whose fast copies keep handing over."""
+    return native if request.param == "native" else handover
 
 
 @pytest.fixture(params=ENGINES)
-def engine(request, native):
+def engine(request, native, handover):
     if request.param == "interp":
         return interp
-    return native
+    return native if request.param == "native" else handover
 
 
 # ---------------------------------------------------------------- the language
@@ -516,7 +530,7 @@ def test_old_programs_keep_their_own_prime(engine):
 
 
 @needs_cc
-def test_big_division_by_small_numbers(native):
+def test_big_division_by_small_numbers(natives):
     # big % small then big / small reuses one pass; different divisors, signs and garbage
     # collection in between must not mix the answers up
     rng = random.Random(11)
@@ -537,7 +551,7 @@ def test_big_division_by_small_numbers(native):
             t += r; alt += sign * r; sign = -sign
         want += [t, alt]
     src = "\n".join(parts)
-    assert native(src) == " ".join(map(str, want)) + " \n"
+    assert natives(src) == " ".join(map(str, want)) + " \n"
 
 
 def test_stdlib_prime_is_the_fast_builtin():
@@ -555,7 +569,7 @@ def random_ints(rng, n):
 
 
 @needs_cc
-def test_big_number_arithmetic_matches_python(native):
+def test_big_number_arithmetic_matches_python(natives):
     rng = random.Random(727)
     xs = random_ints(rng, 120)
     parts, want = [], []
@@ -580,16 +594,16 @@ def test_big_number_arithmetic_matches_python(native):
         parts.append(f"{a} {k} power .")
         want.append(a ** k)
     src = "\n".join(parts)
-    assert native(src) == " ".join(map(str, want)) + " \n"
+    assert natives(src) == " ".join(map(str, want)) + " \n"
     assert interp(src) == " ".join(map(str, want)) + " \n"
 
 
 @needs_cc
 @pytest.mark.slow
-def test_big_numbers_on_the_seabed_survive_garbage_collection(native):
+def test_big_numbers_on_the_seabed_survive_garbage_collection(natives):
     # 3 million big numbers made and dropped; the ones kept on the seabed must stay right
     src = "1 3000000 [ swap 10 40 power + dup 1 bury swap 1 - ] drop drop 1 dig 10 40 power / ."
-    assert native(src) == "3000000 \n"
+    assert natives(src) == "3000000 \n"
 
 
 # ---------------------------------------------------------------- old Tide programs
@@ -620,6 +634,13 @@ def test_old_tide_program_native(native, prog):
     assert native(prog.read_text(encoding="utf-8"), str(prog)) == want
 
 
+@needs_cc
+@pytest.mark.parametrize("prog", sampled(PROGRAMS), ids=lambda p: p.stem)
+def test_old_tide_program_handover(handover, prog):
+    want = (prog.parent / (prog.stem + ".out")).read_text(encoding="utf-8")
+    assert handover(prog.read_text(encoding="utf-8"), str(prog)) == want
+
+
 @pytest.mark.parametrize("prog", sampled([p for p in PROGRAMS if p.stem not in LONG]), ids=lambda p: p.stem)
 def test_old_tide_program_interpreter(prog):
     want = (prog.parent / (prog.stem + ".out")).read_text(encoding="utf-8")
@@ -633,10 +654,12 @@ QUICK_EXAMPLES = ["hello", "whirlpools", "reef", "queens", "route", "pearls", "k
 
 @needs_cc
 @pytest.mark.parametrize("name", QUICK_EXAMPLES)
-def test_example_same_on_both_engines(native, name):
+def test_example_same_on_both_engines(native, handover, name):
     path = ROOT / "examples" / f"{name}.trawl"
     src = path.read_text(encoding="utf-8")
-    assert native(src, str(path)) == interp(src, str(path))
+    want = interp(src, str(path))
+    assert native(src, str(path)) == want
+    assert handover(src, str(path)) == want
 
 
 @needs_cc
@@ -663,6 +686,14 @@ def test_a343507_search_works_past_the_prime_table(native):
     path = ROOT / "examples" / "a343507.trawl"
     src = path.read_text(encoding="utf-8") + "\n12 1490709825000 1490709826000 search ."
     assert native(src, str(path)) == "1490709825264 \n"
+
+
+@needs_cc
+@pytest.mark.slow
+def test_a343507_hand_over_finds_the_same_terms(handover):
+    path = ROOT / "examples" / "a343507.trawl"
+    src = path.read_text(encoding="utf-8") + "\n2 0 1000 search . 5 0 1000000 search . 12 1490709825000 1490709826000 search ."
+    assert handover(src, str(path)) == "208 252965 1490709825264 \n"
 
 
 ERDOS = ROOT / "examples" / "erdos727"
@@ -1106,9 +1137,9 @@ def test_outputs_never_overwrite_the_program(tmp_path):
 
 
 @needs_cc
-def test_huge_literal_on_the_native_engine(native):
+def test_huge_literal_on_the_native_engine(natives):
     n = "7" * 5000
-    assert native(f"{n} 10 digsum .") == f"{7 * 5000} \n"
+    assert natives(f"{n} 10 digsum .") == f"{7 * 5000} \n"
 
 
 def test_deeply_nested_brackets_are_a_plain_error_or_fine(tmp_path):
@@ -1334,8 +1365,8 @@ FUZZ = [
 
 
 @pytest.mark.parametrize("src", FUZZ)
-def test_fuzzer_finds_agree(native, src):
-    want, got = both(native, src)
+def test_fuzzer_finds_agree(natives, src):
+    want, got = both(natives, src)
     assert got == want
 
 
@@ -1569,3 +1600,43 @@ def test_every_workflow_sets_token_permissions():
     for wf in sorted((ROOT / ".github" / "workflows").glob("*.yml")):
         text = wf.read_text(encoding="utf-8")
         assert re.search(r"^permissions:", text, re.M), f"{wf.name} has no top-level permissions block"
+
+
+# ---- the native loops' fast copies (cgen.py, Fn.op) and the stack numbers they keep in variables
+
+FAST_LOOPS = [
+    # Collatz steps: the loop's stack numbers live in variables from pass to pass, and an if writes
+    # different numbers in its two ways (once read back stale, and the loop never ended)
+    (": steps 0 swap dup 1 - [ drop dup 2 % if 3 * 1 + else 2 / then swap 1 + swap dup 1 - ] drop drop ;"
+     " 1 1 [ drop dup steps . 1 + dup 40 < ] drop", None),
+    # numbers that outgrow 62 bits halfway through a loop: the fast copy hands over to the safe one
+    ("1 1 [ drop 3 * dup . dup 100000000000000000000000000000 < ] drop .", None),
+    ("-1 -1 bury 1 [ drop -1 dig 7 * -1 bury -1 dig . -1 dig -10 50 power > ] drop", None),
+    # a big number already in a cell when the loop starts
+    ("2 100 power -1 bury 0 [ drop ] drop 3 [ -1 dig 1 + -1 bury 1 - dup ] drop -1 dig .", None),
+    # swaps and rotations of the kept numbers between passes
+    ("1 2 3 10 [ drop rot dup . 1 + 0 over 13 < + 0 = 0 = ] drop . . .", None),
+    # a stack loop that grows the stack each pass (no variables kept) and one that calls a word
+    (": f 1 + ; 0 5 [ drop dup f swap 1 + dup 9 < ] drop .s", None),
+    # division and remainder by negatives and zero inside a loop
+    ("-7 5 [ drop dup -3 / . dup -3 % . 1 + dup 0 < ] drop .", None),
+    ("1 3 [ drop 1 0 / ] drop", "into zero pieces"),
+]
+
+
+@needs_cc
+@pytest.mark.parametrize("src,err", FAST_LOOPS)
+def test_fast_loop_copies_agree(natives, src, err):
+    want, got = both(natives, src)
+    assert got == want
+    if err:
+        assert err in want
+
+
+def test_loops_get_a_fast_copy():
+    # the speed of the native build rests on these: if they vanish, every loop is 2x slower again
+    from trawl.cgen import to_c
+    code = to_c(parse("0 -1 bury 1000 [ -1 dig over + -1 bury 1 - dup ] drop -1 dig ."))
+    assert "__builtin_add_overflow" in code and "goto S1" in code
+    code = to_c(parse("0 1000 [ drop swap over + swap 1 - dup ] drop ."))
+    assert "ls1_1" in code  # stack numbers kept in variables between passes
