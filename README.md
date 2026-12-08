@@ -44,6 +44,9 @@ You can also download [playground/index.html](https://github.com/connabyss/trawl
 You need Python 3.10 or newer, and gcc or clang for `trawl fast` and `trawl build`
 (on Windows: [w64devkit](https://github.com/skeeto/w64devkit) or MSYS2). Typing `trawl`
 alone in a terminal opens an interactive prompt (`trawl repl` does the same anywhere).
+For colors in VS Code, install **Trawl** from the
+[VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=connabyss.trawl-lang) or
+[Open VSX](https://open-vsx.org/extension/connabyss/trawl-lang) (for VSCodium, Cursor and others).
 
 ## Where it came from: Erdős problem 727
 
