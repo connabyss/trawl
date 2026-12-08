@@ -48,7 +48,8 @@ left off.
 
 ## What this says
 
-- **On loop-heavy searches, Trawl is 28 to 55 times faster than PARI/GP and about 2 to 2.5 times
+- **On loop-heavy searches, Trawl is about 40 to 90 times faster than PARI/GP (PARI timed before the
+  fast loop copies, not again since) and about 2 to 2.5 times
   slower than hand-written C.** Each loop is compiled twice: a fast copy that treats every number as
   small (one add and an overflow check, as in C) and the plain copy it jumps to the moment a number
   outgrows 62 bits. That took the A343507 search from 3.6 to 2.3 times C. What is left is the

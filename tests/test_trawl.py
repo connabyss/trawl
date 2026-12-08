@@ -1620,6 +1620,8 @@ FAST_LOOPS = [
     (": f 1 + ; 0 5 [ drop dup f swap 1 + dup 9 < ] drop .s", None),
     # division and remainder by negatives and zero inside a loop
     ("-7 5 [ drop dup -3 / . dup -3 % . 1 + dup 0 < ] drop .", None),
+    # a big constant left under the flag: the fast copy must not carry it to the next pass (CodeRabbit, #126)
+    ("0 3 dup [ drop swap 1 + . 100000000000000000000 swap 1 - dup ] drop drop drop .s", None),
     ("1 3 [ drop 1 0 / ] drop", "into zero pieces"),
 ]
 

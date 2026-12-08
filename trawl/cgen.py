@@ -216,7 +216,12 @@ class Fn:
         for i, it in enumerate(self.vs):
             rel = i - u
             if track:
-                self.mem[self.rel + rel] = Item(it.expr, it.const)
+                if it.const is not None and not SMALL_MIN <= it.const <= SMALL_MAX:
+                    # a big constant: the fast copy must read it back and hand over, never carry it
+                    self.mem.pop(self.rel + rel, None)
+                    self.dirty.add(self.rel + rel)
+                else:
+                    self.mem[self.rel + rel] = Item(it.expr, it.const)
             if it.slot == rel:
                 continue
             if track:
