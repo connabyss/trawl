@@ -11,8 +11,7 @@
 ## 30 秒で試す
 
 ```
-git clone https://github.com/connabyss/trawl && cd trawl
-pip install .
+pip install trawl-lang
 ```
 
 次の内容を `rivers.trawl` として保存します。ルール x -> x + (x の各桁の和)^2 をたどります。

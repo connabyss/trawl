@@ -11,8 +11,7 @@
 ## 30 秒试试
 
 ```
-git clone https://github.com/connabyss/trawl && cd trawl
-pip install .
+pip install trawl-lang
 ```
 
 把下面的内容存为 `rivers.trawl`。它按规则 x -> x + (x 的各位数字之和)^2 前进：

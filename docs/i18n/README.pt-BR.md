@@ -12,8 +12,7 @@ atrás. Um compilador nativo (via C) deixa as buscas longas rápidas.
 ## Experimente em 30 segundos
 
 ```
-git clone https://github.com/connabyss/trawl && cd trawl
-pip install .
+pip install trawl-lang
 ```
 
 Salve isto como `rivers.trawl`. Segue a regra x -> x + (soma dos dígitos de x)^2:

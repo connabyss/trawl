@@ -5,7 +5,14 @@
   "postAttachCommand": "echo; echo 'Trawl is installed, with gcc for trawl fast. Try:'; echo '  trawl run examples/hello.trawl'; echo '  trawl fast examples/a343507_first8.trawl'; echo",
   "customizations": {
     "codespaces": {
-      "openFiles": ["README.md"]
+      "openFiles": [
+        "README.md"
+      ]
+    },
+    "vscode": {
+      "extensions": [
+        "connabyss.trawl-lang"
+      ]
     }
   }
 }
