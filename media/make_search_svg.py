@@ -7,7 +7,8 @@ Run: python media/make_search_svg.py media/search.svg
 import sys
 from html import escape
 
-G, Y, D, T, R, B = "#7ee787", "#e3b341", "#8b949e", "#e6edf3", "#ff7b72", "#79c0ff"
+# the Black sun palette from the connabyss profile: mint, a magenta highlight, dim green, near-white
+G, Y, D, T, R, B = "#c4eed6", "#ff5fa2", "#6fae94", "#ecfff4", "#ff9a85", "#28d6e2"
 LH, PAD, TOP, CW = 22, 18, 44, 8.4  # CW: one character's width at 14px monospace
 TYPE_STEP = 0.045
 
@@ -30,11 +31,16 @@ def write(path, title, lines, loop, width=860):
     h = TOP + LH * len(lines) + PAD
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{h}" viewBox="0 0 {width} {h}" role="img">',
            f"<title>{escape(title)}</title>",
-           "<style>text{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace;"
+           "<style>text{font-family:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,'DejaVu Sans Mono',monospace;"
            "font-size:14px;white-space:pre}</style>",
-           f'<rect width="{width}" height="{h}" rx="10" fill="#0d1117"/>',
-           '<circle cx="22" cy="20" r="6" fill="#ff5f57"/><circle cx="42" cy="20" r="6" fill="#febc2e"/>'
-           '<circle cx="62" cy="20" r="6" fill="#28c840"/>']
+           '<defs><pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">'
+           '<path d="M24 0H0V24" fill="none" stroke="#3e7c64" stroke-opacity=".28" stroke-width="1"/></pattern></defs>',
+           f'<rect width="{width}" height="{h}" rx="10" fill="#07140e"/>',
+           f'<rect width="{width}" height="{h}" rx="10" fill="url(#grid)"/>',
+           f'<rect x=".5" y=".5" width="{width - 1}" height="{h - 1}" rx="10" fill="none" stroke="#c4eed6" stroke-opacity=".22"/>',
+           # a small black sun where the window buttons would be: mint rim, magenta and cyan fringes
+           '<circle cx="23" cy="20" r="7" fill="#de2878"/><circle cx="27" cy="20" r="7" fill="#28d6e2"/>'
+           '<circle cx="25" cy="20" r="6.5" fill="#040a08" stroke="#c4eed6" stroke-width="1.6"/>']
     for i, line in enumerate(lines):
         t = line[0]
         if len(line) == 3:  # a typed command

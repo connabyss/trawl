@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#020c14">
+<meta name="theme-color" content="#07140e">
 <title>Trawl Playground: hunt patterns in the integers</title>
 <meta name="description" content="Trawl is a tiny language for hunting patterns in whole numbers. Run real number hunts in your browser.">
 <link rel="canonical" href="https://connabyss.github.io/trawl/">
@@ -14,16 +14,18 @@
 <meta property="og:image" content="https://connabyss.github.io/trawl/og.png">
 <meta property="og:image:alt" content="Trawl, a tiny language for hunting patterns in whole numbers. The next number in an unsolved Erdős problem: 1,490,709,825,264. Nobody had computed it before; now in the OEIS.">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23031a26'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%2366f0e0'/%3E%3Ccircle cx='16' cy='16' r='9' stroke='%2366f0e0' stroke-opacity='.6' stroke-width='2' fill='none'/%3E%3Ccircle cx='16' cy='16' r='14' stroke='%2366f0e0' stroke-opacity='.3' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230c2c1f'/%3E%3Ccircle cx='16' cy='16' r='4' fill='%23c4eed6'/%3E%3Ccircle cx='16' cy='16' r='9' stroke='%23c4eed6' stroke-opacity='.6' stroke-width='2' fill='none'/%3E%3Ccircle cx='16' cy='16' r='14' stroke='%23c4eed6' stroke-opacity='.3' stroke-width='2' fill='none'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
 <style>
 :root {
-  --abyss: #020c14; --glass: rgba(6, 28, 44, .72);
-  --edge: rgba(127, 220, 208, .14); --edge-strong: rgba(127, 220, 208, .32);
-  --ink: #dff4f2; --muted: #8fb3b8; --faint: #5f848b;
-  --sonar: #7fdcd0; --glow: rgba(127, 220, 208, .0);
-  --warm: #e9c27a; --err: #ff9a85;
-  --mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
-  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --abyss: #07140e; --glass: rgba(8, 30, 21, .72);
+  --edge: rgba(196, 238, 214, .14); --edge-strong: rgba(196, 238, 214, .32);
+  --ink: #ecfff4; --muted: #96d6b8; --faint: #5f8f7a;
+  --sonar: #c4eed6; --glow: rgba(196, 238, 214, .0);
+  --warm: #ff5fa2; --err: #ff9a85;
+  --mono: "JetBrains Mono", ui-monospace, "SF Mono", "Cascadia Code", Menlo, Consolas, monospace;
+  --sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
@@ -34,24 +36,26 @@ a { color: var(--sonar); }
 
 header { display: flex; align-items: center; gap: 10px; padding: 16px 0 10px; flex-wrap: wrap; }
 .brand { display: flex; align-items: baseline; gap: 10px; margin-right: auto; }
-.brand h1 { margin: 0; font-size: 22px; letter-spacing: .14em; text-transform: uppercase; font-weight: 650; color: var(--ink); }
+.brand h1 { margin: 0; font: 700 23px/1 var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--ink); text-shadow: 0 0 22px rgba(150, 240, 200, .35), 0 2px 8px rgba(0, 0, 0, .6); }
+.brand h1::before { content: ""; display: inline-block; width: .62em; height: .62em; margin-right: .5em; border-radius: 50%; vertical-align: -.02em;
+  background: #040a08; border: 2px solid #c4eed6; box-shadow: -3px 0 0 -1px #de2878, 3px 0 0 -1px #28d6e2, 0 0 14px rgba(150, 240, 200, .35); }
 .brand span { font-size: 12px; color: var(--faint); letter-spacing: .08em; text-transform: uppercase; }
 select, button { font: inherit; font-size: 14px; color: var(--ink); background: var(--glass); border: 1px solid var(--edge); border-radius: 10px; padding: 8px 12px; min-height: 40px; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-select option { background: #06202f; color: var(--ink); }
+select option { background: #0b2a1f; color: var(--ink); }
 button { cursor: pointer; }
 button:hover, select:hover { border-color: var(--edge-strong); }
-button.primary { background: var(--sonar); color: #04201f; border-color: var(--sonar); font-weight: 650; padding: 8px 18px; }
+button.primary { background: var(--sonar); color: #0b2a1f; border-color: var(--sonar); font-weight: 650; padding: 8px 18px; }
 button.primary.stop { background: var(--warm); border-color: var(--warm); }
 /* the numbers changed since the last run: Run glows until it is pressed */
 button.primary.nudge { animation: nudge 1.4s ease-in-out infinite; }
-@keyframes nudge { 50% { box-shadow: 0 0 0 4px rgba(127, 220, 208, .45), 0 0 22px rgba(127, 220, 208, .55); } }
-@media (prefers-reduced-motion: reduce) { button.primary.nudge { animation: none; box-shadow: 0 0 0 3px rgba(127, 220, 208, .6); } }
+@keyframes nudge { 50% { box-shadow: 0 0 0 4px rgba(196, 238, 214, .45), 0 0 22px rgba(196, 238, 214, .55); } }
+@media (prefers-reduced-motion: reduce) { button.primary.nudge { animation: none; box-shadow: 0 0 0 3px rgba(196, 238, 214, .6); } }
 button:disabled { opacity: .6; cursor: default; }
 :focus-visible { outline: 2px solid var(--sonar); outline-offset: 2px; }
 
 .tag { margin: 4px 0 16px; font-size: 17px; color: var(--muted); }
 .tag em { font-style: normal; color: var(--ink); }
-.callout { display: flex; align-items: flex-start; gap: 12px; margin: 12px 12px 0; padding: 12px 14px; border-radius: 10px; background: rgba(127, 220, 208, .09); border: 1px solid var(--edge-strong); }
+.callout { display: flex; align-items: flex-start; gap: 12px; margin: 12px 12px 0; padding: 12px 14px; border-radius: 10px; background: rgba(196, 238, 214, .09); border: 1px solid var(--edge-strong); }
 .callout p { margin: 0; flex: 1; font-size: 16px; line-height: 1.4; color: var(--ink); transition: opacity .35s ease; }
 .callout p.out { opacity: 0; }
 .callout p b { color: var(--sonar); font-weight: 600; }
@@ -68,7 +72,7 @@ button:disabled { opacity: .6; cursor: default; }
 .knob .val output { min-width: 5.5ch; text-align: center; font: 500 22px/1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; transition: color .3s ease; }
 .knob input[type=range] { grid-column: 1 / -1; width: 100%; accent-color: var(--sonar); height: 26px; margin: 0; }
 .knob.pulse output { color: var(--sonar); }
-.catch.find { border-left-color: var(--warm); background: rgba(233, 194, 122, .08); }
+.catch.find { border-left-color: var(--warm); background: rgba(255, 95, 162, .08); }
 .catch.find .num { color: var(--warm); }
 .catch.find .say b { display: block; color: var(--warm); font-weight: 600; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; margin-bottom: 2px; }
 .about { margin-top: 14px; padding: 14px 16px; border-left: 3px solid var(--sonar); background: var(--glass); border-radius: 0 12px 12px 0; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
@@ -88,9 +92,9 @@ body.diving .code-panel { opacity: .92; }
 textarea { position: relative; display: block; width: 100%; min-height: 380px; resize: vertical; border: 0; margin: 0; padding: 14px 16px; background: transparent; color: var(--ink); font: 14px/1.65 var(--mono); tab-size: 2; white-space: pre-wrap; overflow-wrap: break-word; }
 .editor { position: relative; }
 .hl { position: absolute; inset: 0; margin: 0; padding: 14px 16px; overflow: hidden; pointer-events: none; color: transparent; font: 14px/1.65 var(--mono); tab-size: 2; white-space: pre-wrap; overflow-wrap: break-word; }
-.hl mark { color: transparent; background: rgba(127, 220, 208, .2); border-radius: 4px; box-shadow: 0 0 0 2px rgba(127, 220, 208, .35); }
+.hl mark { color: transparent; background: rgba(196, 238, 214, .2); border-radius: 4px; box-shadow: 0 0 0 2px rgba(196, 238, 214, .35); }
 .hl mark.flash { animation: flash 1.2s ease 2; }
-@keyframes flash { 50% { background: rgba(127, 220, 208, .55); box-shadow: 0 0 0 3px rgba(127, 220, 208, .6), 0 0 18px rgba(127, 220, 208, .5); } }
+@keyframes flash { 50% { background: rgba(196, 238, 214, .55); box-shadow: 0 0 0 3px rgba(196, 238, 214, .6), 0 0 18px rgba(196, 238, 214, .5); } }
 .about p.try b { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
 .keys { text-transform: none; letter-spacing: 0; color: var(--faint); }
 kbd { font: 11px var(--mono); border: 1px solid var(--edge-strong); border-bottom-width: 2px; border-radius: 4px; padding: 0 4px; color: var(--muted); }
@@ -106,8 +110,8 @@ kbd { font: 11px var(--mono); border: 1px solid var(--edge-strong); border-botto
 .counter strong { font: 500 30px/1 var(--mono); color: var(--ink); font-variant-numeric: tabular-nums; }
 #catches { list-style: none; margin: 0; padding: 8px 12px 12px; display: flex; flex-direction: column; gap: 8px; max-height: 380px; overflow: auto; }
 #catches:empty::before { content: attr(data-empty); color: var(--faint); font-size: 14px; padding: 10px 4px; }
-.catch { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 16px; padding: 10px 14px; border-radius: 10px; border: 1px solid transparent; border-left: 2px solid var(--edge); background: rgba(4, 30, 44, .45); animation: arrive .6s cubic-bezier(.2, .9, .3, 1); transition: border-color 1.2s ease, background 1.2s ease; }
-.catch.fresh { border-left-color: var(--sonar); background: rgba(10, 46, 60, .6); }
+.catch { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 16px; padding: 10px 14px; border-radius: 10px; border: 1px solid transparent; border-left: 2px solid var(--edge); background: rgba(6, 26, 18, .45); animation: arrive .6s cubic-bezier(.2, .9, .3, 1); transition: border-color 1.2s ease, background 1.2s ease; }
+.catch.fresh { border-left-color: var(--sonar); background: rgba(14, 52, 38, .6); }
 .catch .num { font: 500 22px/1.1 var(--mono); color: var(--sonar); white-space: nowrap; font-variant-numeric: tabular-nums; letter-spacing: -.01em; }
 .catch .num.long { font-size: 16px; }
 .catch .say .big { all: unset; cursor: pointer; font-family: var(--mono); color: var(--sonar); border-bottom: 1px dotted currentColor; overflow-wrap: anywhere; }
@@ -327,15 +331,65 @@ def go(src):
   }
 };`;
 
-/* ---------------------------------------------------------------- the ocean */
+/* ---------------------------------------------------------------- the deep, under a black sun */
+// The backdrop (green screen, grid, the black sun with its mint rim and magenta and cyan fringes) is painted once
+// per resize; each frame only adds what moves: the sun's slow pulse, the motes, the numbers and the pings.
 const sea = document.getElementById("sea"), g = sea.getContext("2d");
-let W = 0, H = 0;
+let W = 0, H = 0, DPR = 1, back = null, sun = { x: 0, y: 0, r: 0, hy: 0 };
 const snow = [], drift = [], rings = [];
+const MINT = "196,238,214", MAG = "222,40,120", CYA = "40,214,226";
+function paintBack() {
+  back = document.createElement("canvas"); back.width = W * DPR; back.height = H * DPR;
+  const b = back.getContext("2d"); b.setTransform(DPR, 0, 0, DPR, 0, 0);
+  const small = W < 700;
+  // the sun sits up and to the right, rising behind the catches panel, where the page leaves the screen bare
+  sun.r = small ? Math.min(90, W * .22) : Math.max(84, Math.min(108, W * .08));
+  sun.x = small ? W * .74 : Math.min(W - sun.r - 60, (W + Math.min(W, 1240)) / 2 - sun.r - 80);
+  sun.y = small ? H * .2 : Math.min(H * .28, 186); sun.hy = H;
+  const base = b.createRadialGradient(W * .5, H * .45, 0, W * .5, H * .45, Math.max(W, H) * .75);
+  base.addColorStop(0, "#0e3324"); base.addColorStop(1, "#06150f");
+  b.fillStyle = base; b.fillRect(0, 0, W, H);
+  b.strokeStyle = "rgba(62,124,100,.34)"; b.lineWidth = 1.5; b.beginPath();
+  for (let x = (W / 2) % 48; x < W; x += 48) { b.moveTo(x, 0); b.lineTo(x, H); }
+  for (let y = 0; y < H; y += 48) { b.moveTo(0, y); b.lineTo(W, y); }
+  b.stroke();
+  const halo = b.createRadialGradient(sun.x, sun.y, sun.r * .8, sun.x, sun.y, sun.r * 3.4);
+  halo.addColorStop(0, "rgba(60,140,105,.42)"); halo.addColorStop(1, "rgba(60,140,105,0)");
+  b.fillStyle = halo; b.fillRect(0, 0, W, H);
+  // the sun: a disc with a slightly ragged edge, the same every visit
+  let seed = 7; const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+  const jit = Array.from({ length: 24 }, () => rnd() - .5);
+  const disc = new Path2D();
+  for (let k = 0; k <= 120; k++) {
+    const t = k / 120 * Math.PI * 2, q = k / 5, i = Math.floor(q) % 24, f = q - Math.floor(q);
+    const rr = sun.r + (jit[i] * (1 - f) + jit[(i + 1) % 24] * f) * 2.6;
+    k ? disc.lineTo(sun.x + rr * Math.cos(t), sun.y + rr * Math.sin(t)) : disc.moveTo(sun.x + rr, sun.y);
+  }
+  if (small) sun.r = 0; // phones cover the backdrop with panels, so there the sun lives in the header mark instead
+  if (sun.r) { b.save(); b.beginPath(); b.rect(0, 0, W, sun.hy + 4); b.clip();
+  const fr = small ? 5 : 7;
+  b.fillStyle = `rgb(${MAG})`; b.save(); b.translate(-fr, 0); b.fill(disc); b.restore();
+  b.fillStyle = `rgb(${CYA})`; b.save(); b.translate(fr, 0); b.fill(disc); b.restore();
+  b.strokeStyle = `rgba(${MINT},.9)`; b.lineWidth = 4; b.stroke(disc);
+  b.fillStyle = "#040a08"; b.fill(disc);
+  b.restore(); }
+  b.fillStyle = "rgba(0,0,0,.2)"; // scanlines
+  for (let y = 0; y < H; y += 3) b.fillRect(0, y, W, 1);
+  const vig = b.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .8);
+  vig.addColorStop(0, "rgba(0,0,0,0)"); vig.addColorStop(1, "rgba(0,0,0,.5)");
+  b.fillStyle = vig; b.fillRect(0, 0, W, H);
+  // two thin bands slid sideways across the sun, like the profile picture's tears
+  for (const [fy, hgt, dx] of [[-.45, 3, 14], [.05, 2, -10]]) {
+    const y = Math.round(sun.y + fy * sun.r);
+    if (sun.r && y > 0 && y < sun.hy) b.drawImage(back, 0, y * DPR, W * DPR, hgt * DPR, dx, y, W, hgt);
+  }
+}
 function resize() {
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
   W = innerWidth; H = innerHeight;
-  sea.width = W * dpr; sea.height = H * dpr;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  sea.width = W * DPR; sea.height = H * DPR;
+  g.setTransform(DPR, 0, 0, DPR, 0, 0);
+  paintBack();
 }
 addEventListener("resize", resize); resize();
 for (let i = 0; i < (W < 700 ? 45 : 90); i++) snow.push({ x: Math.random() * W, y: Math.random() * H, r: Math.random() * 1.6 + .3, v: Math.random() * .25 + .05, a: Math.random() * .45 + .12 });
@@ -358,39 +412,38 @@ function ping(x, y) { rings.push({ x, y, t: 0 }); if (rings.length > 5) rings.sh
 let sweep = 0, last = performance.now();
 function frame(now) {
   const dt = Math.max(0, Math.min(50, now - last)); last = now;
-  const sky = g.createLinearGradient(0, 0, 0, H);
-  sky.addColorStop(0, "#05233c"); sky.addColorStop(.5, "#03121f"); sky.addColorStop(1, "#01060c");
-  g.fillStyle = sky; g.fillRect(0, 0, W, H);
-  const light = g.createRadialGradient(W * .3, -H * .25, 0, W * .3, -H * .25, H * 1.15);
-  light.addColorStop(0, "rgba(80,200,220,.11)"); light.addColorStop(1, "rgba(80,200,220,0)");
-  g.fillStyle = light; g.fillRect(0, 0, W, H);
-  if (!REDUCED) { // a slow sonar sweep rising from the deep
+  g.drawImage(back, 0, 0, W, H);
+  if (!REDUCED && sun.r) { // the sun's slow pulse, rising off its rim
     sweep = (sweep + dt * .00011) % 1;
-    const rr = sweep * Math.max(W, H) * 1.4;
-    g.strokeStyle = `rgba(127,220,208,${.07 * (1 - sweep)})`; g.lineWidth = 1;
-    g.beginPath(); g.arc(W * .82, H * .95, rr, 0, Math.PI * 2); g.stroke();
+    const rr = sun.r + sweep * Math.max(W, H) * 1.2;
+    g.strokeStyle = `rgba(${MINT},${.1 * (1 - sweep)})`; g.lineWidth = 1;
+    g.beginPath(); g.arc(sun.x, sun.y, rr, 0, Math.PI * 2); g.stroke();
   }
-  for (const p of snow) { // marine snow
+  for (const p of snow) { // motes drifting up toward the light
     if (!REDUCED) { p.y -= p.v * dt * .06; p.x += Math.sin(now * .0003 + p.y * .01) * .08; }
     if (p.y < -5) { p.y = H + 5; p.x = Math.random() * W; }
-    g.fillStyle = `rgba(190,232,232,${p.a * .8})`;
-    g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+    g.fillStyle = `rgba(${MINT},${p.a * .75})`;
+    g.fillRect(p.x - p.r, p.y - p.r, p.r * 2, p.r * 2);
   }
   g.textBaseline = "middle"; // numbers streaming past
   for (let i = drift.length - 1; i >= 0; i--) {
     const d = drift[i];
     d.x -= d.v * dt * .06;
     if (d.x < -320) { drift.splice(i, 1); continue; }
-    g.font = `${d.bright ? 500 : 400} ${d.size}px ui-monospace, Menlo, Consolas, monospace`;
-    g.fillStyle = `rgba(127,220,208,${d.a})`;
+    g.font = `${d.bright ? 500 : 400} ${d.size}px "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace`;
+    if (d.bright) { // a find gets the sun's fringes
+      g.fillStyle = `rgba(${MAG},${d.a * .55})`; g.fillText(d.text, d.x - 2, d.y);
+      g.fillStyle = `rgba(${CYA},${d.a * .55})`; g.fillText(d.text, d.x + 2, d.y);
+    }
+    g.fillStyle = `rgba(${MINT},${d.a})`;
     g.fillText(d.text, d.x, d.y);
   }
-  for (let i = rings.length - 1; i >= 0; i--) { // sonar pings
+  for (let i = rings.length - 1; i >= 0; i--) { // pings
     const r = rings[i]; r.t += dt / 1800;
     if (r.t >= 1) { rings.splice(i, 1); continue; }
     for (let k = 0; k < 2; k++) {
       const t = r.t - k * .18; if (t <= 0) continue;
-      g.strokeStyle = `rgba(127,220,208,${(1 - t) * (1 - t) * (k ? .22 : .55)})`; g.lineWidth = 1;
+      g.strokeStyle = k ? `rgba(${MAG},${(1 - t) * (1 - t) * .3})` : `rgba(${MINT},${(1 - t) * (1 - t) * .6})`; g.lineWidth = 1;
       g.beginPath(); g.arc(r.x, r.y, 6 + t * 180, 0, Math.PI * 2); g.stroke();
     }
   }
