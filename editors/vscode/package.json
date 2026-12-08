@@ -1,14 +1,33 @@
 {
-  "name": "trawl-language-basics",
-  "displayName": "Trawl language basics",
-  "description": "Minimal syntax highlighting for .trawl and .tide programs.",
+  "name": "trawl",
+  "displayName": "Trawl",
+  "description": "Syntax highlighting for Trawl, a tiny stack language for hunting patterns in whole numbers (and its older .tide programs).",
   "version": "0.1.0",
-  "publisher": "mamoun123121314",
+  "publisher": "connabyss",
+  "license": "MIT",
+  "icon": "icon.png",
+  "homepage": "https://github.com/connabyss/trawl",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/connabyss/trawl.git",
+    "directory": "editors/vscode"
+  },
+  "bugs": {
+    "url": "https://github.com/connabyss/trawl/issues"
+  },
   "engines": {
     "vscode": "^1.80.0"
   },
   "categories": [
     "Programming Languages"
+  ],
+  "keywords": [
+    "trawl",
+    "tide",
+    "stack language",
+    "forth",
+    "oeis",
+    "number theory"
   ],
   "contributes": {
     "languages": [

@@ -145,3 +145,28 @@ def test_code_rules_list_the_same_words_as_text_line_rules():
     assert [p["match"] for p in repo["builtin-code"]["patterns"]] == [
         loosen(p["match"]) for p in repo["builtin"]["patterns"]
     ]
+
+
+def test_grammar_knows_every_builtin_word():
+    # A new word in trawl/lang.py must get its color too, or VS Code shows it as a plain name.
+    from trawl import lang
+
+    text = GRAMMAR.read_text(encoding="utf-8")
+    words = lang.STACK + lang.SEABED + lang.NUMBERS + lang.ECHO + lang.WORLDS
+    words += [w for w in lang.SYNTAX if w.isalpha()]
+    words += [w.lstrip(".") for w in lang.OUTPUT if w != "."]
+    missing = [w for w in words if not re.search(r"\b" + re.escape(w) + r"\b", text)]
+    assert missing == []
+
+
+def test_extension_manifest_is_publishable():
+    # What the VS Code Marketplace and Open VSX read: who publishes it, which files it claims, and the files it ships.
+    folder = GRAMMAR.parents[1]
+    from trawl import lang
+
+    pkg = json.loads((folder / "package.json").read_text(encoding="utf-8"))
+    assert pkg["publisher"] == "connabyss"
+    assert tuple(pkg["contributes"]["languages"][0]["extensions"]) == lang.EXTENSIONS
+    assert pkg["contributes"]["grammars"][0]["scopeName"] == _grammar()["scopeName"]
+    for rel in (pkg["icon"], pkg["contributes"]["grammars"][0]["path"], pkg["contributes"]["languages"][0]["configuration"], "LICENSE"):
+        assert (folder / rel).is_file(), rel
