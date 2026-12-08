@@ -208,6 +208,9 @@ To check one of the results above yourself, or to rerun someone else's check, op
 - **Run like a serious project.** [OpenSSF Best Practices](https://www.bestpractices.dev/en/projects/17427) passing and
   [Scorecard](https://scorecard.dev/viewer/?uri=github.com/connabyss/trawl) on every merge.
 
+  [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17427/badge)](https://www.bestpractices.dev/projects/17427)
+  [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/connabyss/trawl?label=openssf%20scorecard)](https://scorecard.dev/viewer/?uri=github.com/connabyss/trawl)
+
 ## Tests
 
 ```
