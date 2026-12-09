@@ -1,0 +1,6 @@
+# `digsum` is built in: n base digsum adds up the digits of n written in that base.
+# Trawl has no hex literals, so fe (16) is written 254 and f0e (16) is 3854.
+1 10 digsum .
+1234 10 digsum .
+254 16 digsum .
+3854 16 digsum .

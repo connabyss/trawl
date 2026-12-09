@@ -1,0 +1,12 @@
+# Van Eck: the next term is how far back the current term last appeared, or 0 if never.
+# The seabed remembers where each value was last seen: cell 100000 + v holds that index + 1 (0 means never).
+# Cell -1 is the index n, cell -2 the term a(n).
+use stdlib
+: last  100000 + ;
+: next  -2 dig last dig  dup if -1 dig 1 + swap - then
+        -1 dig 1 +  -2 dig last bury
+        -2 bury  -1 dig 1 + -1 bury ;
+0 -1 bury  0 -2 bury
+." terms 1 to 10: " 1 [ drop -2 dig . next -1 dig 10 < ] drop cr
+1 [ drop next -1 dig 990 < ] drop
+." terms 991 to 1000: " 1 [ drop -2 dig . next -1 dig 1000 < ] drop

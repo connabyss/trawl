@@ -1,0 +1,6 @@
+# A number is perfect when the sum of all its divisors (sigma, from the numbers library) is twice the number.
+use numbers
+: perfect  dup sigma swap 2 * = ;
+
+# Every perfect number below 10,000.
+1 1 [ drop dup perfect if dup . then 1 + dup 10000 < ] drop drop

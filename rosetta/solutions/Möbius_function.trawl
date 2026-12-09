@@ -1,0 +1,5 @@
+# μ(n) from the numbers library, laid out 10 to a row with an empty first cell, so each row starts at a multiple of 10.
+use numbers
+: cell  dup 0 < 0 = if 32 emit then . ;      # a space in front of 0 and 1 lines them up with -1
+." .  "
+1 1 [ drop dup mobius cell  dup 10 % 9 = if cr then  1 + dup 100 < ] drop drop

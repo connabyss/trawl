@@ -1,0 +1,12 @@
+# Happy numbers: replace n by the sum of the squares of its digits until it reaches 1 (happy)
+# or falls into the loop 4 16 37 58 89 145 42 20 (unhappy: every unhappy number gets to 4).
+use stdlib
+: sqsum  0 swap [ dup 10 % sq rot + swap 10 / ] drop ;
+: happy  dup 1 = over 4 = + 0 = [ drop sqsum dup 1 = over 4 = + 0 = ] drop 1 = ;
+
+# The first 8: count down in cell -1, try n = 1, 2, 3, ...
+8 -1 bury
+1 1 [ drop
+    dup happy if dup . -1 dig 1 - -1 bury then
+    1 + -1 dig
+] drop drop

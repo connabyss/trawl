@@ -1,0 +1,11 @@
+# Euler's totient from the numbers library; n is prime exactly when totient(n) = n - 1.
+use numbers
+: show-one  dup . dup totient dup . swap 1 - = if ." prime" then cr ;
+1 1 [ drop dup show-one 1 + dup 26 < ] drop drop
+
+# `sweep` counts the n in a range whose answer isn't 0.
+: prime? dup totient swap 1 - = ;
+." primes up to 100: " 2 101 sweep prime? . cr
+." primes up to 1,000: " 2 1001 sweep prime? . cr
+." primes up to 10,000: " 2 10001 sweep prime? . cr
+." primes up to 100,000: " 2 100001 sweep prime? .

@@ -1,0 +1,12 @@
+# Emirps: primes that read as a different prime backwards. `prime` is built in; `reverse` comes from numbers.
+use numbers
+: emirp  dup prime if  dup 10 reverse  dup prime  swap rot = 0 =  *  else drop 0 then ;
+
+." first 20: "
+0 20 [ swap 1 + dup emirp 0 = [ drop 1 + dup emirp 0 = ] drop dup . swap 1 - ] drop drop cr
+
+." between 7,700 and 8,000: "
+7700 1 [ drop dup emirp if dup . then 1 + dup 8000 < ] drop drop cr
+
+." 10,000th: "
+0 10000 [ swap 1 + dup emirp 0 = [ drop 1 + dup emirp 0 = ] drop swap 1 - ] drop .

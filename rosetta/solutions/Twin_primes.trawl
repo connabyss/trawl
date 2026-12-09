@@ -1,0 +1,8 @@
+# Count twin prime pairs (p, p + 2) with both below a limit. `sweep` counts the p whose answer isn't 0.
+use stdlib
+: twin?  dup prime  swap 2 + prime  * ;
+: pairs  2 swap 2 - sweep twin? ;     # every p with p + 2 below the limit
+." under 100: " 100 pairs . cr
+." under 1,000: " 1000 pairs . cr
+." under 100,000: " 100000 pairs . cr
+." under 10,000,000: " 10000000 pairs .

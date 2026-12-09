@@ -1,0 +1,6 @@
+# Harshad (Niven) numbers: n is divisible by the sum of its digits. `digsum` is built in (any base).
+: harshad  dup 10 digsum % 0 = ;
+: next  1 + dup harshad 0 = [ drop 1 + dup harshad 0 = ] drop ;
+
+0  20 [ swap next dup . swap 1 - ] drop drop
+." ... "  1000 next .

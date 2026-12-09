@@ -1,0 +1,10 @@
+# Sort 1 to 20,000 by the sum of their proper divisors, s(n) = sigma(n) - n:
+# below n is deficient, equal is perfect, above is abundant. `sweep` counts the n whose answer isn't 0.
+use numbers
+: s  dup sigma swap - ;
+: deficient?  dup s > ;
+: perfect?  dup s = ;
+: abundant?  dup s < ;
+." deficient: " 1 20001 sweep deficient? . cr
+." perfect: " 1 20001 sweep perfect? . cr
+." abundant: " 1 20001 sweep abundant? .

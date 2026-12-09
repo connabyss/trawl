@@ -1,0 +1,13 @@
+# Digital root and additive persistence: add up the digits until one digit is left, counting the rounds.
+# `digsum` is built in and takes any base. root n base prints n, its persistence and its root.
+use stdlib
+: root  -1 bury  dup .  0 swap
+  dup -1 dig < 0 = [ drop -1 dig digsum swap 1 + swap dup -1 dig < 0 = ] drop
+  swap ." persistence " . ." root " . cr ;
+627615 10 root
+39390 10 root
+588225 10 root
+393900588225 10 root
+# The same in base 16: 0x7e0 = 2016, 0x1234567 = 19088743
+2016 16 root
+19088743 16 root

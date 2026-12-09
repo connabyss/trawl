@@ -1,0 +1,23 @@
+# Juggler: an even a goes to floor(sqrt(a)), an odd a to floor(sqrt(a^3)), until 1.
+# For each start: l (steps to reach 1), h (the highest term) and i (the step where h first shows up).
+# Trawl's numbers have no size limit, so a^3 never overflows.
+use numbers
+: jug  dup 2 % if dup dup * * then isqrt ;
+# The library's isqrt starts Newton's method from n itself, which takes thousands of steps on numbers with thousands
+# of digits. Starting from a power of 2 just above the root (from n's length in bits) needs only a handful.
+: isqrt  dup 2 < if else
+    dup 2 ndigits 2 / 1 + 2 swap power
+    over over / over + 2 /
+    over over > [ drop nip  over over / over + 2 /  over over > ] drop drop nip
+  then ;
+# stats n: cells -1 a, -2 l, -3 h, -4 i
+: stats  dup -1 bury -3 bury 0 -2 bury 0 -4 bury
+  -1 dig 1 = 0 = [ drop
+    -1 dig jug -1 bury  -2 dig 1 + -2 bury
+    -1 dig -3 dig > if -1 dig -3 bury -2 dig -4 bury then
+    -1 dig 1 = 0 = ] drop ;
+." n l h i" cr
+20 1 [ drop dup . dup stats -2 dig . -3 dig . -4 dig . cr  1 + dup 40 < ] drop drop
+cr ." n l digits-of-h i" cr
+: big  dup . stats -2 dig . -3 dig 10 ndigits . -4 dig . cr ;
+113 big 173 big 193 big 2183 big 11229 big
