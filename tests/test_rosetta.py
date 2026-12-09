@@ -73,4 +73,5 @@ def test_check_timeout_stops_a_program_that_keeps_the_pipes_open():
     start = time.monotonic()
     with pytest.raises(RuntimeError, match="no answer after 2 s"):
         _check().run([sys.executable, "-c", script], timeout=2)
-    assert time.monotonic() - start < 30, "the grandchild kept the pipes open until its sleep ended"
+    # Under 8 s means the whole group was stopped at the timeout; a missed grandchild would add the 10 s cleanup wait.
+    assert time.monotonic() - start < 8, "the grandchild outlived the timeout"
