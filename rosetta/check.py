@@ -37,9 +37,10 @@ def engine(path, how):
 
 
 def run(cmd, timeout=120):
-    """What cmd prints. Spaces at the end of a line and the newline at the very end don't count (Trawl's `.` prints
-    a space after every number); everything else, blank lines included, must match."""
-    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    """What cmd prints. Spaces at the end of a line and blank lines at the very end don't count (Trawl's `.` prints
+    a space after every number, and a closing `cr` leaves a blank line); everything else, inner blank lines included,
+    must match."""
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}  # for `trawl`/`node`; the -I answer scripts get -X utf8
     # Own process group, so a timeout also stops the compiled program `trawl fast` starts (it holds the pipes open).
     group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
@@ -55,7 +56,7 @@ def run(cmd, timeout=120):
         raise RuntimeError(f"no answer after {timeout} s") from None
     if proc.returncode != 0:
         raise RuntimeError(f"exit {proc.returncode}: {err.strip()[:300]}")
-    return "\n".join(line.rstrip() for line in out.rstrip("\n").split("\n"))
+    return "\n".join(line.rstrip(" ") for line in out.rstrip("\n").split("\n"))
 
 
 def wiki(task, prose, code, output):
@@ -81,7 +82,7 @@ def main():
             prose = path.with_suffix(".md").read_text(encoding="utf-8")
             notes = dict(re.findall(r"<!-- (\w+): (.*?) -->", prose))
             got = run(engine(path, notes.get("engine", "run")), timeout=600)
-            want = run([sys.executable, "-I", str(path.with_suffix(".py"))], timeout=600)
+            want = run([sys.executable, "-I", "-X", "utf8", str(path.with_suffix(".py"))], timeout=600)
         except (RuntimeError, OSError, subprocess.TimeoutExpired) as err:
             print(f"FAIL  {name}: {err}")
             failed += 1
