@@ -40,8 +40,10 @@ def build_trawl(checkout, work):
     shutil.copytree(Path(checkout) / "examples", folder)
     (folder / "slice.trawl").write_text(f"use a343507\n{M} {START} {END} search .\n", encoding="utf-8")
     env = dict(os.environ, PYTHONPATH=str(checkout))
-    subprocess.run([sys.executable, "-m", "trawl", "build", "slice.trawl"], cwd=folder, check=True, env=env,
-                   capture_output=True, text=True)
+    r = subprocess.run([sys.executable, "-m", "trawl", "build", "slice.trawl"], cwd=folder, env=env,
+                       capture_output=True, text=True)
+    if r.returncode:
+        raise SystemExit(f"~ trawl build failed for {checkout}:\n{r.stdout}{r.stderr}")
     exe = folder / ("slice.exe" if os.name == "nt" else "slice")
     return [str(exe)]
 
@@ -78,7 +80,7 @@ def compare(seconds, base_seconds, alarm=ALARM):
 
 
 def main(argv):
-    base = Path(argv[argv.index("--base") + 1]) if "--base" in argv else None
+    base = Path(argv[argv.index("--base") + 1]).resolve() if "--base" in argv else None
     with tempfile.TemporaryDirectory() as work:
         programs = {"c": build_c(work), "trawl": build_trawl(ROOT, work),
                     "python": [sys.executable, str(ROOT / "benchmarks/a343507.py"), str(M), str(START), str(END)]}
