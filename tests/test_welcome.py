@@ -34,7 +34,7 @@ def run_sweep(pulls):
         log = Path(tmp) / "posts.log"
         log.write_text("", encoding="utf-8")
         env = dict(os.environ, PATH=f"{tmp}{os.pathsep}{os.environ['PATH']}", REPO="connabyss/x",
-                   OWNER_LOGIN="connabyss", EASY="E", GUIDE="G", DISCUSS="D", AUTO="auto", NAME="X",
+                   OWNER_LOGIN="connabyss", EASY="E", GUIDE="G", DISCUSS="D", AUTO="auto", ASK="what brought you here?", ASK_MARK="<!-- welcome:asked-door -->", NAME="X",
                    RELEASE_NOTE="", PLAYGROUND="", SINCE="2026-12-01T12:00:00Z", FAKE_PULLS=pulls, FAKE_LOG=str(log))
         subprocess.run(["bash", "-c", PR_SCRIPT], env=env, check=True, capture_output=True, text=True)
         return log.read_text(encoding="utf-8").split("===\n")[:-1]
