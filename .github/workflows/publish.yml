@@ -14,7 +14,8 @@ on:
         description: "Release tag to publish, like v0.2.0"
         required: true
 
-# Read-only by default; the build job gets the rights to sign its build provenance, the publish job the one
+# Read-only by default. The build job (which runs the build tools and the wheel) gets no signing rights: only the
+# small attest job, which runs no project code, may sign the build provenance, and the publish job gets the one
 # extra right PyPI needs (id-token).
 permissions:
   contents: read
@@ -30,9 +31,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      id-token: write           # signs the build provenance (Sigstore)
-      attestations: write       # stores it on GitHub, so `gh attestation verify` can check a download
-      artifact-metadata: write  # the artifact storage record the attest action makes
+    outputs:
+      same: ${{ steps.same.outputs.ok }}
     env:
       TAG: ${{ inputs.tag || github.event.release.tag_name }}
     steps:
@@ -81,16 +81,30 @@ jobs:
         run: |
           if [ "$(git -C src rev-parse HEAD)" = "$GITHUB_SHA" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"
           else echo "::warning::$TAG is not this run's commit, so no build provenance is signed for it"; fi
-      # Build provenance: a signed note saying these exact files were built by this workflow from this tag's commit.
-      # Anyone can check a download with: gh attestation verify trawl_lang-*.whl --repo connabyss/trawl --signer-workflow connabyss/trawl/.github/workflows/publish.yml
-      - if: steps.same.outputs.ok == 'true'
-        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
-        with:
-          subject-path: src/dist/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: dist
           path: src/dist/
+
+  # Build provenance: a signed note saying these exact files were built by this workflow from this tag's commit.
+  # Anyone can check a download with: gh attestation verify trawl_lang-*.whl --repo connabyss/trawl --signer-workflow connabyss/trawl/.github/workflows/publish.yml
+  attest:
+    needs: build
+    if: needs.build.outputs.same == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      id-token: write           # signs the build provenance (Sigstore)
+      attestations: write       # stores it on GitHub, so `gh attestation verify` can check a download
+      artifact-metadata: write  # the artifact storage record the attest action makes
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: dist
+          path: dist/
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6  # v4.2.2
+        with:
+          subject-path: dist/*
 
   publish:
     needs: build
