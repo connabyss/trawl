@@ -52,11 +52,14 @@ def run(cmd, timeout=120):
             subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
         else:
             os.killpg(proc.pid, signal.SIGKILL)
-        proc.communicate()
+        try:
+            proc.communicate(timeout=10)
+        except subprocess.TimeoutExpired:  # something outside the tree still holds the pipes; stop waiting for it
+            proc.kill()
         raise RuntimeError(f"no answer after {timeout} s") from None
     if proc.returncode != 0:
         raise RuntimeError(f"exit {proc.returncode}: {err.strip()[:300]}")
-    return "\n".join(line.rstrip(" ") for line in out.rstrip("\n").split("\n"))
+    return "\n".join(line.rstrip(" ") for line in out.split("\n")).rstrip("\n")
 
 
 def wiki(task, prose, code, output):

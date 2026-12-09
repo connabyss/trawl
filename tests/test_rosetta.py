@@ -58,7 +58,8 @@ def test_check_ignores_only_trailing_spaces_and_final_blank_lines():
     run = _check().run
     assert run(_prints("1 \n2  \n\n")) == run(_prints("1\n2\n")) == "1\n2"
     assert run(_prints("1\n\n2\n")) != run(_prints("1\n2\n"))  # a blank line in the middle counts
-    assert run(_prints("1\t\n")) != run(_prints("1\n"))  # so does a trailing tab
+    assert run(_prints("1\n \n")) == "1"  # a last line of only spaces is a blank line too
+    assert run(_prints("1\t\n")) != run(_prints("1\n"))  # a trailing tab counts
     assert run(_prints("1 2\n")) != run(_prints("1  2\n"))  # and inner spacing
 
 
@@ -67,9 +68,8 @@ def test_check_reads_utf8_from_the_answer_scripts():
 
 
 def test_check_timeout_stops_a_program_that_keeps_the_pipes_open():
-    # The child exits at once but leaves a grandchild holding stdout, like the binary `trawl fast` runs.
-    script = ("import subprocess, sys; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
-              "print(1)")
+    # Like `trawl fast`: the child waits on a grandchild (the compiled program) that holds stdout.
+    script = "import subprocess, sys; print(1, flush=True); subprocess.run([sys.executable, '-c', 'import time; time.sleep(60)'])"
     start = time.monotonic()
     with pytest.raises(RuntimeError, match="no answer after 2 s"):
         _check().run([sys.executable, "-c", script], timeout=2)
