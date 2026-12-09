@@ -1,0 +1,85 @@
+name: speed
+
+# Speed keeper. On every pull request that touches the engine, the C runtime or the benchmark: times Trawl's native
+# build of a real research job (the A343507 search) against main's on the same runner, three runs each taken in turns,
+# and fails if Trawl got more than 10% slower. On every merge to main: times hand-written C, Trawl native and plain
+# Python on the same job and adds one point to the public chart (connabyss.github.io/speed/, data on the `speed`
+# branch). Every program must print the same answer or the run fails. Plain Python, no AI.
+on:
+  pull_request:
+    paths: ["trawl/**", "examples/a343507.trawl", "benchmarks/**", ".github/workflows/speed.yml"]
+  push:
+    branches: [main]
+    paths: ["trawl/**", "examples/a343507.trawl", "benchmarks/**", ".github/workflows/speed.yml"]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: speed-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  pull-request:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .main
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: This pull request's Trawl vs main's, same machine
+        run: python benchmarks/speed.py --base .main
+
+  chart:
+    if: github.event_name != 'pull_request' && github.repository == 'connabyss/trawl'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write  # one commit to the `speed` branch (the chart's data), never to main
+    concurrency:
+      group: speed-chart
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Time C, Trawl and Python on the same job
+        run: python benchmarks/speed.py > "$RUNNER_TEMP/point.json"
+      - name: Add the point to the chart's data (speed branch)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cat "$RUNNER_TEMP/point.json"
+          mkdir -p "$RUNNER_TEMP/s" && cd "$RUNNER_TEMP/s"
+          git init -q
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          url="https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git"
+          if git fetch -q --depth 1 "$url" speed; then git checkout -q FETCH_HEAD; else git checkout -q --orphan speed; fi
+          python3 - "$RUNNER_TEMP/point.json" <<'PY'
+          import json, sys, pathlib
+          p = pathlib.Path("speed.json")
+          data = json.loads(p.read_text()) if p.exists() else {"note": "One point per merge to main, from .github/workflows/speed.yml (benchmarks/speed.py). Seconds are medians of 3 runs on a GitHub runner.", "points": []}
+          data["points"].append(json.load(open(sys.argv[1])))
+          data["points"] = data["points"][-500:]
+          p.write_text(json.dumps(data, indent=1) + "\n")
+          PY
+          git add speed.json
+          git commit -q -m "speed: ${GITHUB_SHA::7}"
+          git push -q "$url" HEAD:refs/heads/speed
