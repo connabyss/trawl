@@ -79,8 +79,13 @@ def compare(seconds, base_seconds, alarm=ALARM):
     return ratio <= alarm, round(ratio, 3)
 
 
+def base_of(argv):
+    """The --base checkout as an absolute path: trawl build runs from a temp folder, where a relative one is lost."""
+    return Path(argv[argv.index("--base") + 1]).resolve() if "--base" in argv else None
+
+
 def main(argv):
-    base = Path(argv[argv.index("--base") + 1]).resolve() if "--base" in argv else None
+    base = base_of(argv)
     with tempfile.TemporaryDirectory() as work:
         programs = {"c": build_c(work), "trawl": build_trawl(ROOT, work),
                     "python": [sys.executable, str(ROOT / "benchmarks/a343507.py"), str(M), str(START), str(END)]}

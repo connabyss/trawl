@@ -18,3 +18,8 @@ def test_every_program_reports_its_answer_the_same_way():
     assert speed.answer("0\n") == "0"
     assert speed.answer("19295451536\n") == "19295451536"
     assert speed.answer("") == ""
+
+
+def test_base_checkout_is_made_absolute():
+    assert speed.base_of(["--base", ".main"]).is_absolute()
+    assert speed.base_of([]) is None
