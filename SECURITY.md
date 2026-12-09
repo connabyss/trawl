@@ -27,7 +27,7 @@ Releases after 0.2.1 carry GitHub's build provenance, signed by Sigstore in `.gi
 [GitHub CLI](https://cli.github.com/):
 
 ```
-gh attestation verify trawl_lang-<version>-py3-none-any.whl --repo connabyss/trawl
+gh attestation verify trawl_lang-<version>-py3-none-any.whl --repo connabyss/trawl --signer-workflow connabyss/trawl/.github/workflows/publish.yml
 ```
 
 A pass proves the file was built by this repo's `publish.yml` from the commit the attestation names (the

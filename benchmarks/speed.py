@@ -23,7 +23,10 @@ import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-M, START, END = 10, 3000000000, 3040000000   # 40 million numbers: about a second in C on a GitHub runner
+# All three scan whole windows from START + 1 while lo <= END + 64: C 2^24 numbers a window, Trawl and Python 2^20.
+# END - START = 3 * 2^24 - 64 makes that exactly 3 * 2^24 numbers for every program, so they do the same work.
+M, START = 10, 3000000000
+END = START + 3 * 2 ** 24 - 64   # about 50 million numbers: about a second in C on a GitHub runner
 RUNS = 3
 ALARM = 1.10  # more than 10% slower than main fails the pull request
 
@@ -64,13 +67,26 @@ def answer(out):
 def median_runs(programs):
     """Runs every program RUNS times, taking turns (A B C A B C ...), so a noisy moment hits them all alike."""
     times = {k: [] for k in programs}
-    outs = {}
+    outs = {k: [] for k in programs}
     for _ in range(RUNS):
         for k, cmd in programs.items():
             s, out = timed(cmd)
             times[k].append(s)
-            outs[k] = answer(out)
+            outs[k].append(answer(out))
     return {k: round(statistics.median(v), 3) for k, v in times.items()}, outs
+
+
+def wrong_answers(outs):
+    """Every timed run's answer must be 0, not just the last one: one wrong run fails the whole program."""
+    return {k: v for k, v in outs.items() if any(a != "0" for a in v)}
+
+
+def windows(start, end, width):
+    """How many numbers a program scans: whole windows from start + 1 while lo <= end + 64."""
+    count, lo = 0, start + 1
+    while lo <= end + 64:
+        count, lo = count + 1, lo + width
+    return count * width
 
 
 def compare(seconds, base_seconds, alarm=ALARM):
@@ -92,7 +108,7 @@ def main(argv):
         if base:
             programs["trawl_main"] = build_trawl(base, work)
         med, outs = median_runs(programs)
-    wrong = {k: v for k, v in outs.items() if v != "0"}
+    wrong = wrong_answers(outs)
     result = {"job": f"A343507 search, m = {M}, n in ({START}, {END}]", "runs": RUNS, "seconds": med,
               "trawl_vs_c": round(med["trawl"] / med["c"], 2), "python_vs_trawl": round(med["python"] / med["trawl"], 2),
               "machine": f"{platform.system()} {platform.machine()}, {os.cpu_count()} cores"

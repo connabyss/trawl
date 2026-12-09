@@ -23,3 +23,12 @@ def test_every_program_reports_its_answer_the_same_way():
 def test_base_checkout_is_made_absolute():
     assert speed.base_of(["--base", ".main"]).is_absolute()
     assert speed.base_of([]) is None
+
+
+def test_every_program_scans_the_same_numbers():
+    c = speed.windows(speed.START, speed.END, 1 << 24)
+    assert c == speed.windows(speed.START, speed.END, 1 << 20) == 3 * 2 ** 24
+
+
+def test_one_wrong_run_fails_the_program():
+    assert speed.wrong_answers({"c": ["0", "0", "0"], "trawl": ["99", "0", "0"]}) == {"trawl": ["99", "0", "0"]}
