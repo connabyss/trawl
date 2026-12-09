@@ -40,6 +40,13 @@ def run_sweep(pulls):
         return log.read_text(encoding="utf-8").split("===\n")[:-1]
 
 
+def test_first_issue_hello_asks_once():
+    issue_job = FLOW.split("  first-issue:\n", 1)[1].split("\n  pull-requests:\n", 1)[0]
+    assert "$ASK\n" in issue_job and "Skipping it is totally fine." in FLOW  # optional, never pushy
+    # a re-run replays the same issues event: the marker already on the issue stops a second hello
+    assert 'grep -qF "$ASK_MARK"' in issue_job and issue_job.index("$ASK_MARK") < issue_job.index('body="Hi @')
+
+
 def test_only_fresh_merges_are_thanked():
     if sys.platform == "win32" or not shutil.which("bash"):
         return  # the workflow step is bash
@@ -51,5 +58,6 @@ def test_only_fresh_merges_are_thanked():
 
 
 if __name__ == "__main__":
+    test_first_issue_hello_asks_once()
     test_only_fresh_merges_are_thanked()
     print("welcome check: ok")
