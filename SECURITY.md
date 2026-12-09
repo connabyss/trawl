@@ -23,7 +23,9 @@ You'll get an answer within a week, and credit in the fix if you'd like it.
 
 ## Check a release
 
-Releases after 0.2.1 carry GitHub's build provenance, signed by Sigstore in `.github/workflows/publish.yml`. With the
+Releases after 0.2.1 normally carry GitHub's build provenance, signed by Sigstore in `.github/workflows/publish.yml`.
+The run signs only when its own commit is the tag's commit, so a release published while `main` had already moved
+on has none (the run's log says so, and the verify command below fails). With the
 [GitHub CLI](https://cli.github.com/):
 
 ```

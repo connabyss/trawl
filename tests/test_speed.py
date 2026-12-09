@@ -31,4 +31,22 @@ def test_every_program_scans_the_same_numbers():
 
 
 def test_one_wrong_run_fails_the_program():
-    assert speed.wrong_answers({"c": ["0", "0", "0"], "trawl": ["99", "0", "0"]}) == {"trawl": ["99", "0", "0"]}
+    printed = {"c": iter(["0", "0", "0"]), "trawl": iter(["99", "0", "0"])}
+    saved = speed.timed
+    speed.timed = lambda cmd: (1.0, next(printed[cmd[0]]))
+    try:
+        _, outs = speed.median_runs({"c": ["c"], "trawl": ["trawl"]})
+    finally:
+        speed.timed = saved
+    assert speed.wrong_answers(outs) == {"trawl": ["99", "0", "0"]}
+
+
+def test_every_program_takes_a_turn_after_each_other():
+    order = []
+    saved = speed.timed
+    speed.timed = lambda cmd: order.append(cmd[0]) or (1.0, "0")
+    try:
+        speed.median_runs({"a": ["a"], "b": ["b"], "c": ["c"]})
+    finally:
+        speed.timed = saved
+    assert order == ["a", "b", "c", "b", "c", "a", "c", "a", "b"]

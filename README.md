@@ -195,8 +195,8 @@ To check one of the results above yourself, or to rerun someone else's check, op
   is formal EBNF, and both engines run the 40
   [conformance programs](https://github.com/connabyss/trawl/blob/main/docs/CONFORMANCE.md) on every build.
 - **Installs like any language.** `pip install trawl-lang` from [PyPI](https://pypi.org/project/trawl-lang/), published
-  straight from GitHub Actions with Trusted Publishing and no token anywhere. Releases after 0.2.1 carry signed build
-  provenance: `gh attestation verify trawl_lang-<version>-py3-none-any.whl --repo connabyss/trawl --signer-workflow connabyss/trawl/.github/workflows/publish.yml` checks a download
+  straight from GitHub Actions with Trusted Publishing and no token anywhere. Releases after 0.2.1 normally carry signed build
+  provenance ([when not](https://github.com/connabyss/trawl/blob/main/SECURITY.md#check-a-release)): `gh attestation verify trawl_lang-<version>-py3-none-any.whl --repo connabyss/trawl --signer-workflow connabyss/trawl/.github/workflows/publish.yml` checks a download
   was built by this repo's own publish workflow ([how](https://github.com/connabyss/trawl/blob/main/SECURITY.md#check-a-release)).
 - **Editor colors.** Install **Trawl** from the
   [VS Code Marketplace](https://marketplace.visualstudio.com/items?itemName=connabyss.trawl-lang) or

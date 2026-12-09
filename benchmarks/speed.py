@@ -65,11 +65,13 @@ def answer(out):
 
 
 def median_runs(programs):
-    """Runs every program RUNS times, taking turns (A B C A B C ...), so a noisy moment hits them all alike."""
+    """Runs every program RUNS times, taking turns (A B C, then B C A, ...), so a noisy moment hits them all alike."""
     times = {k: [] for k in programs}
     outs = {k: [] for k in programs}
-    for _ in range(RUNS):
-        for k, cmd in programs.items():
+    names = list(programs)
+    for r in range(RUNS):
+        for k in names[r % len(names):] + names[:r % len(names)]:  # a new order each round: nobody always goes after C
+            cmd = programs[k]
             s, out = timed(cmd)
             times[k].append(s)
             outs[k].append(answer(out))
