@@ -107,7 +107,9 @@ jobs:
           subject-path: dist/*
 
   publish:
-    needs: build
+    needs: [build, attest]
+    # Waits for the provenance; a skipped attest (tag isn't this run's commit, see above) still publishes, a failed one doesn't.
+    if: ${{ !cancelled() && needs.build.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.attest.result) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
