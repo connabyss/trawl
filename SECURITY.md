@@ -21,6 +21,19 @@ You'll get an answer within a week, and credit in the fix if you'd like it.
    fixed it, with your name if you want it. Please keep the details private until that advisory is out, or 90
    days after your report, whichever comes first.
 
+## Check a release
+
+Releases after 0.2.1 carry GitHub's build provenance, signed by Sigstore in `.github/workflows/publish.yml`. With the
+[GitHub CLI](https://cli.github.com/):
+
+```
+gh attestation verify trawl_lang-<version>-py3-none-any.whl --repo connabyss/trawl
+```
+
+A pass proves the file was built by this repo's `publish.yml` from the commit the attestation names (the
+[attestations page](https://github.com/connabyss/trawl/attestations) lists them). It says where the file came from,
+not that the code is free of bugs.
+
 ## Which versions get fixes
 
 Only the newest code on `main`.
