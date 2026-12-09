@@ -3,6 +3,7 @@ Slow (a few use `trawl fast`, which needs a C compiler, and the Python answers d
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 import pytest
@@ -69,5 +70,7 @@ def test_check_timeout_stops_a_program_that_keeps_the_pipes_open():
     # The child exits at once but leaves a grandchild holding stdout, like the binary `trawl fast` runs.
     script = ("import subprocess, sys; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
               "print(1)")
+    start = time.monotonic()
     with pytest.raises(RuntimeError, match="no answer after 2 s"):
         _check().run([sys.executable, "-c", script], timeout=2)
+    assert time.monotonic() - start < 30, "the grandchild kept the pipes open until its sleep ended"
