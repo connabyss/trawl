@@ -27,3 +27,47 @@ def test_every_solution_has_its_pair():
         md = folder / f"{name}.md"
         assert md.exists() and (folder / f"{name}.py").exists(), name
         assert md.read_text(encoding="utf-8").startswith("<!-- task: "), f"{name}.md must start with its task line"
+
+
+# Quick ones, run every time.
+
+def _check():
+    sys.path.insert(0, str(ROOT / "rosetta"))
+    try:
+        import check
+    finally:
+        sys.path.pop(0)
+    return check
+
+
+@pytest.mark.parametrize("name", ["Digital_root", "Möbius_function"])
+def test_quick_solutions_verify(name):
+    done = subprocess.run([sys.executable, str(ROOT / "rosetta" / "check.py"), name], capture_output=True,
+                          text=True, encoding="utf-8", timeout=120,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert done.stdout.startswith(f"ok    {name}")
+
+
+def _prints(text):
+    return [sys.executable, "-c", f"import sys; sys.stdout.write({text!r})"]
+
+
+def test_check_ignores_only_trailing_spaces_and_final_blank_lines():
+    run = _check().run
+    assert run(_prints("1 \n2  \n\n")) == run(_prints("1\n2\n")) == "1\n2"
+    assert run(_prints("1\n\n2\n")) != run(_prints("1\n2\n"))  # a blank line in the middle counts
+    assert run(_prints("1\t\n")) != run(_prints("1\n"))  # so does a trailing tab
+    assert run(_prints("1 2\n")) != run(_prints("1  2\n"))  # and inner spacing
+
+
+def test_check_reads_utf8_from_the_answer_scripts():
+    assert _check().run([sys.executable, "-I", "-X", "utf8", "-c", "print('Möbius …')"]) == "Möbius …"
+
+
+def test_check_timeout_stops_a_program_that_keeps_the_pipes_open():
+    # The child exits at once but leaves a grandchild holding stdout, like the binary `trawl fast` runs.
+    script = ("import subprocess, sys; subprocess.Popen([sys.executable, '-c', 'import time; time.sleep(60)']); "
+              "print(1)")
+    with pytest.raises(RuntimeError, match="no answer after 2 s"):
+        _check().run([sys.executable, "-c", script], timeout=2)
