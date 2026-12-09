@@ -1,5 +1,6 @@
 """Every Rosetta Code solution in rosetta/solutions/ prints exactly what its plain-Python answer prints.
 Slow (a few use `trawl fast`, which needs a C compiler, and the Python answers do long searches): --all only."""
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -14,7 +15,8 @@ NAMES = sorted(p.stem for p in (ROOT / "rosetta" / "solutions").glob("*.trawl"))
 @pytest.mark.parametrize("name", NAMES)
 def test_rosetta_solution(name):
     done = subprocess.run([sys.executable, str(ROOT / "rosetta" / "check.py"), name], capture_output=True,
-                          text=True, encoding="utf-8", timeout=900)
+                          text=True, encoding="utf-8", timeout=900,
+                          env={**os.environ, "PYTHONIOENCODING": "utf-8"})
     assert done.returncode == 0, done.stdout + done.stderr
 
 

@@ -1,7 +1,8 @@
 import math
 import sys
 
-sys.set_int_max_str_digits(0)
+if hasattr(sys, "set_int_max_str_digits"):  # Python 3.10.7+ limits int-to-text size; older ones have no limit
+    sys.set_int_max_str_digits(0)
 
 def stats(n):
     a, l, h, i = n, 0, n, 0

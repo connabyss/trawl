@@ -14,7 +14,9 @@ the engine really printed, so what goes on Rosetta Code is always what the langu
 """
 
 import argparse
+import os
 import re
+import signal
 import subprocess
 import sys
 from pathlib import Path
@@ -35,10 +37,25 @@ def engine(path, how):
 
 
 def run(cmd, timeout=120):
-    done = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", timeout=timeout, cwd=ROOT)
-    if done.returncode != 0:
-        raise RuntimeError(f"exit {done.returncode}: {done.stderr.strip()[:300]}")
-    return "\n".join(line.rstrip() for line in done.stdout.strip("\n").splitlines())
+    """What cmd prints. Spaces at the end of a line and the newline at the very end don't count (Trawl's `.` prints
+    a space after every number); everything else, blank lines included, must match."""
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    # Own process group, so a timeout also stops the compiled program `trawl fast` starts (it holds the pipes open).
+    group = {"creationflags": subprocess.CREATE_NEW_PROCESS_GROUP} if os.name == "nt" else {"start_new_session": True}
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, encoding="utf-8",
+                            cwd=ROOT, env=env, **group)
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        if os.name == "nt":
+            subprocess.run(["taskkill", "/F", "/T", "/PID", str(proc.pid)], capture_output=True)
+        else:
+            os.killpg(proc.pid, signal.SIGKILL)
+        proc.communicate()
+        raise RuntimeError(f"no answer after {timeout} s") from None
+    if proc.returncode != 0:
+        raise RuntimeError(f"exit {proc.returncode}: {err.strip()[:300]}")
+    return "\n".join(line.rstrip() for line in out.rstrip("\n").split("\n"))
 
 
 def wiki(task, prose, code, output):
