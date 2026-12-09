@@ -1,0 +1,20 @@
+{
+ "note": "One point per merge to main, from .github/workflows/speed.yml (benchmarks/speed.py). Seconds are medians of 3 runs on a GitHub runner.",
+ "points": [
+  {
+   "job": "A343507 search, m = 10, n in (3000000000, 3050331584]",
+   "runs": 3,
+   "seconds": {
+    "c": 0.273,
+    "trawl": 0.658,
+    "python": 16.596
+   },
+   "trawl_vs_c": 2.41,
+   "python_vs_trawl": 25.22,
+   "machine": "Linux x86_64, 4 cores (GitHub runner)",
+   "sha": "14c400081764595a7afe206e1cff11ba34e29a9b",
+   "at": "2026-12-09T05:42:57Z",
+   "run": "https://github.com/connabyss/trawl/actions/runs/48237912252"
+  }
+ ]
+}
