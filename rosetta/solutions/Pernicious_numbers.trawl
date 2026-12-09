@@ -1,0 +1,6 @@
+# Pernicious: the number of 1 bits is prime. The 1 bits are the digit sum in base 2, and `digsum` takes any base.
+use stdlib
+: pernicious  2 digsum prime ;
+
+0  25 [ swap 1 + dup pernicious 0 = [ drop 1 + dup pernicious 0 = ] drop dup . swap 1 - ] drop drop cr
+888888877 1 [ drop dup pernicious if dup . then 1 + dup 888888889 < ] drop drop

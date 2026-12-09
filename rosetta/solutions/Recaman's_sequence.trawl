@@ -1,0 +1,15 @@
+# Recamán: a(n) = a(n-1) - n if that is above 0 and new, else a(n-1) + n.
+# Cell 10 + v is 1 once v has appeared. Cells: -1 n, -2 a(n), -3 first repeat, -4 its n, -5 how many of 0..1000 so far.
+use stdlib
+: seen  10 + ;
+: mark  dup seen dig 0 = if  dup 1001 < if -5 dig 1 + -5 bury then  1 over seen bury  else
+        -3 dig 0 = if  dup -3 bury  -1 dig -4 bury  then  then drop ;
+: next  -1 dig 1 + -1 bury
+        -2 dig -1 dig -  dup 0 >  over seen dig 0 =  *  0 = if  drop -2 dig -1 dig +  then
+        dup -2 bury mark ;
+0 -1 bury  0 -2 bury  0 mark
+." first 15: " -2 dig . 14 [ next -2 dig . 1 - ] drop cr
+-3 dig 0 = [ drop next -3 dig 0 = ] drop
+." first repeat: " -3 dig . ." at n = " -4 dig . cr
+-5 dig 1001 < [ drop next -5 dig 1001 < ] drop
+." all of 0 to 1000 have appeared by n = " -1 dig .

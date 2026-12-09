@@ -1,0 +1,2 @@
+<!-- task: Aliquot sequence classifications -->
+Trawl has a word for "have I been here before?". <code>echo</code> takes a snapshot of some memory cells and reports how many snapshots ago it saw exactly that picture, which is the length of the loop. So the program never keeps a list of the terms. It asks <code>echo</code> once per term, and the loop length plus "is this K again?" give the class. <code>sigma</code> is from the <code>numbers</code> library.

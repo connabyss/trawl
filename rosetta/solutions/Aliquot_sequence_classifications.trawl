@@ -1,0 +1,27 @@
+# Aliquot sequences: each term is the sum of the proper divisors of the one before.
+# Trawl's `echo` does the bookkeeping: put the term in seabed cell 0, and `0 0 echo` says how many steps ago
+# that exact picture was seen before (the length of the loop), or 0 if never.
+use numbers
+: s  dup sigma swap - ;
+# name period: the class of a sequence that loops, from the loop's length and whether it came back to K itself.
+: name  -1 dig if
+    dup 1 = if ." perfect" else dup 2 = if ." amicable" else ." sociable" then then
+  else  dup 1 = if ." aspiring" else ." cyclic" then  then drop ;
+
+# classify K. Cells: 0 the term, -1 whether the term is K again, -2 terms so far, -3 K, -4 done.
+: classify
+  dup -3 bury  0 bury  hush  1 -2 bury  0 -4 bury  0 0 echo drop
+  -3 dig . ." : " -3 dig .
+  1 [ drop
+    0 dig s 0 bury  -2 dig 1 + -2 bury  0 dig .
+    0 dig -3 dig = -1 bury
+    0 dig 0 = if ." terminating" 1 -4 bury else
+      0 0 echo dup if  name 1 -4 bury  else drop
+        -2 dig 16 =  0 dig 140737488355328 >  + if ." non-terminating" 1 -4 bury then
+      then
+    then
+    -4 dig 0 =
+  ] drop cr ;
+1 1 [ drop dup classify 1 + dup 11 < ] drop drop
+11 classify 12 classify 28 classify 496 classify 220 classify 1184 classify 12496 classify 1264460 classify
+790 classify 909 classify 562 classify 1064 classify 1488 classify

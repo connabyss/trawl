@@ -1,0 +1,11 @@
+# Narcissistic numbers: n equals the sum of its digits, each raised to the number of digits.
+# narc n: that sum. Cell -1 holds the number of digits.
+use numbers
+: narc  dup 10 ndigits -1 bury  0 swap [ dup 10 % -1 dig power rot + swap 10 / ] drop ;
+
+# The first 25, starting from 0. Cell -2 counts down how many are still to find.
+25 -2 bury
+0 1 [ drop
+    dup dup narc = if  dup .  -2 dig 1 - -2 bury  then
+    1 + -2 dig
+] drop drop

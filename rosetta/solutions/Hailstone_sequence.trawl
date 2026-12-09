@@ -1,0 +1,17 @@
+# Hailstone sequence: halve an even n, turn an odd n into 3n + 1, stop at 1.
+use stdlib
+: next  dup 2 % if 3 * 1 + else 2 / then ;
+
+# len n: how many numbers the sequence from n has, 1 included.
+: len  1 swap  dup 1 = 0 = [ drop next swap 1 + swap  dup 1 = 0 = ] drop drop ;
+
+# show-hail n: print the whole sequence.
+: show-hail  dup . dup 1 = 0 = [ drop next dup .  dup 1 = 0 = ] drop drop cr ;
+
+." 27 has " 27 len . ." numbers:" cr
+27 show-hail
+
+# The longest sequence below 100,000. Cells -1 and -2 keep the best start and its length.
+: best? dup len dup -2 dig > if -2 bury -1 bury else drop drop then ;
+1 1 [ drop dup best? 1 + dup 100000 < ] drop drop
+." longest below 100,000: " -1 dig . ." with " -2 dig . ." numbers"

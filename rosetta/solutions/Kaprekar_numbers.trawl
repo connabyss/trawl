@@ -1,0 +1,16 @@
+# Kaprekar numbers: split n squared once into a left and a right part, both above 0, that add up to n. 1 counts too.
+# kap n: 1 if n is one. Cells: -1 n, -2 n squared, -3 the split point (10, 100, 1000, ...), -4 found or not.
+use stdlib
+: kap  dup -1 bury  dup * -2 bury  10 -3 bury  -1 dig 1 = -4 bury
+  -3 dig -2 dig < [ drop
+    -2 dig -3 dig %                                  # the right part
+    dup 0 >  swap  -2 dig -3 dig / +  -1 dig =  *    # above 0, and left + right = n
+    if 1 -4 bury then
+    -3 dig 10 * -3 bury  -3 dig -2 dig <
+  ] drop -4 dig ;
+
+1 1 [ drop dup kap if dup . then 1 + dup 10000 < ] drop drop cr
+
+# Extra credit: how many below 1,000,000. `sweep` counts the n that give a nonzero answer.
+: kap? kap ;
+." below 1,000,000: " 1 1000000 sweep kap? .

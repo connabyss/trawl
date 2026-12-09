@@ -1,0 +1,9 @@
+# Amicable pairs below 20,000. s(n) is the sum of n's proper divisors: sigma (all divisors) minus n itself.
+# n and m = s(n) are a pair when n < m and s(m) = n. Cell -1 holds m while n is checked.
+use numbers
+: s  dup sigma swap - ;
+: check  dup s -1 bury
+  dup -1 dig <  -1 dig 20000 <  * if
+    dup -1 dig s = if  dup . -1 dig . cr  then
+  then drop ;
+2 1 [ drop dup check 1 + dup 20000 < ] drop drop
