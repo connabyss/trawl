@@ -45,6 +45,10 @@ def test_first_issue_hello_asks_once():
     assert "$ASK\n" in issue_job and "Skipping it is totally fine." in FLOW  # optional, never pushy
     # a re-run replays the same issues event: the marker already on the issue stops a second hello
     assert 'grep -qF "$ASK_MARK"' in issue_job and issue_job.index("$ASK_MARK") < issue_job.index('body="Hi @')
+    # only the bot's own comments count, and the lookup is a plain assignment so set -e stops a failed read
+    assert 'said=$(gh api --paginate "repos/$REPO/issues/$NUMBER/comments' in issue_job
+    assert 'select(.user.login == "github-actions[bot]")' in issue_job
+    assert 'grep -qF "$ASK_MARK" <<<"$said"' in issue_job
 
 
 def test_only_fresh_merges_are_thanked():
