@@ -113,7 +113,7 @@ def test_the_workflow_only_ever_pushes_to_the_fresh_catch_branch():
     assert "oeis.org/search" not in wf  # robots.txt asks robots to stay off /search
     assert "https://oeis.org/stripped.gz" in wf
     # the pull request preview can't write, and starts from an empty folder so the changed code really runs
-    preview = wf[wf.index("\n  preview:"):wf.index("\n  judge:")]
+    preview = wf[wf.index("\n  preview:"):wf.index("\n  # Runs a stranger")]
     assert "contents: read" in preview and "write" not in preview and "fetch" not in preview
     # the job that runs a stranger's program gets no token and no write access
     judge = wf[wf.index("\n  judge:"):wf.index("\n  post:")]
