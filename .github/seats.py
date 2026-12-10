@@ -233,18 +233,20 @@ def median(xs):
 def smoke_issue(argv):
     """Files ONE starter issue for a broken quick start (called by the workflow after the OS jobs, on main only).
     Reads the per-OS results from the folder in argv[0]; the other plain arguments name every system that should
-    have sent one. A system with no result counts as broken."""
+    have sent one. A system with no result is runner trouble (GitHub's machine never started or was lost, as on
+    macos-latest in issue 146), not proof the README broke: it is named in the log but files no issue."""
     repo = os.environ["GITHUB_REPOSITORY"]
     run = os.environ.get("RUN_URL", "")
     results = {}
     for f in sorted(Path(argv[0]).glob("*/smoke.json")):
         results[f.parent.name] = json.loads(f.read_text(encoding="utf-8"))
-    for name in [a for a in argv[1:] if not a.startswith("--")]:
-        results.setdefault(name, {"ok": False, "why": "this system sent no result (the job died before writing one)",
-                                  "log": ""})
+    missing = [a for a in argv[1:] if not a.startswith("--") and a not in results]
+    if missing:
+        print(f"no result from {', '.join(missing)}: the job never ran the quick start (runner trouble), "
+              "so no issue for it")
     broken = {k: v for k, v in results.items() if not v["ok"]}
     if not broken:
-        print("every OS passed")
+        print("every OS that ran passed")
         return 0
     if off("smoke"):
         return 0
