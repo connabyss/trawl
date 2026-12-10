@@ -221,6 +221,10 @@ commit and comes with its Trawl program as the answer key, so no AI trained befo
 Give your favorite model the terms and ask for the rule. [See the catches](https://github.com/connabyss/trawl/tree/fresh-catch)
 (plain Python and Trawl, no AI: [.github/fresh_catch.py](https://github.com/connabyss/trawl/blob/main/.github/fresh_catch.py)).
 
+**Out-fish the robot:** the night's best catch gets a [challenge issue](https://github.com/connabyss/trawl/issues?q=label%3Afresh-catch).
+Comment a Trawl program that prints its first 30 terms (only 20 are shown) in fewer tokens than the robot's answer
+key, and a robot judges it within minutes. The shortest lands on the Trophy Wall.
+
 ## Tests
 
 ```

@@ -72,7 +72,7 @@ def test_main_writes_the_branch_and_skips_a_night_already_caught():
         old_check = fc.MIN_ENTRIES
         fc.MIN_ENTRIES = 1  # the real run refuses a cut-short file; the tiny one is fine here
         try:
-            assert fc.main(["--oeis", str(d / "s.txt"), "--out", str(d / "out"), "--date", "2026-12-10"]) == 0
+            assert fc.main(["catch", "--oeis", str(d / "s.txt"), "--out", str(d / "out"), "--date", "2026-12-10"]) == 0
             log = (d / "out" / "catches.jsonl").read_text(encoding="utf-8").splitlines()
             assert len(log) == fc.KEEP
             first = json.loads(log[0])
@@ -82,10 +82,10 @@ def test_main_writes_the_branch_and_skips_a_night_already_caught():
             assert "## 2026-12-10" in page and f"catches/{first['id']}.trawl" in page
             assert "https://oeis.org/search?q=" in page and "never submitted to the OEIS" in page
             # same night again: nothing changes
-            assert fc.main(["--oeis", str(d / "s.txt"), "--out", str(d / "out"), "--date", "2026-12-10"]) == 0
+            assert fc.main(["catch", "--oeis", str(d / "s.txt"), "--out", str(d / "out"), "--date", "2026-12-10"]) == 0
             assert len((d / "out" / "catches.jsonl").read_text(encoding="utf-8").splitlines()) == fc.KEEP
             # next night: new catches, none repeating an old one
-            assert fc.main(["--oeis", str(d / "s.txt"), "--out", str(d / "out"), "--date", "2026-12-11"]) == 0
+            assert fc.main(["catch", "--oeis", str(d / "s.txt"), "--out", str(d / "out"), "--date", "2026-12-11"]) == 0
             rows = [json.loads(x) for x in (d / "out" / "catches.jsonl").read_text(encoding="utf-8").splitlines()]
             assert len(rows) == 2 * fc.KEEP
             assert len({tuple(r["terms"]) for r in rows}) == len(rows)
@@ -99,7 +99,7 @@ def test_a_cut_short_oeis_file_means_no_catch():
         d = Path(d)
         (d / "s.txt").write_text(TINY, encoding="utf-8")
         try:
-            fc.main(["--oeis", str(d / "s.txt"), "--out", str(d / "out"), "--date", "2026-12-10"])
+            fc.main(["catch", "--oeis", str(d / "s.txt"), "--out", str(d / "out"), "--date", "2026-12-10"])
         except SystemExit as e:
             assert "cut short" in str(e)
         else:
@@ -113,6 +113,112 @@ def test_the_workflow_only_ever_pushes_to_the_fresh_catch_branch():
     assert "refs/heads/main" not in wf
     assert "oeis.org/search" not in wf  # robots.txt asks robots to stay off /search
     assert "https://oeis.org/stripped.gz" in wf
+    # the job that runs a stranger's program gets no token and no write access
+    judge = wf[wf.index("\n  judge:"):wf.index("\n  post:")]
+    assert "permissions: {}" in judge and "GH_TOKEN" not in judge and "persist-credentials: false" in judge
+    # and the job with write access never runs one
+    post = wf[wf.index("\n  post:"):]
+    assert " judge " not in post.replace("--verdict", "")
+
+
+# ---------- the game ----------
+
+def a_catch():
+    c = fc.night(tiny(), "2026-12-10")[0]
+    c.update(id="2026-12-10-1", date="2026-12-10")
+    return c
+
+
+def test_a_submission_is_the_trawl_block_in_a_comment():
+    assert fc.submission("hi\n```trawl\n1 . 2 .\n```\nbye") == "1 . 2 .\n"
+    assert fc.submission("```\n3 .\n```") == "3 .\n"
+    assert fc.submission("```python\nprint(1)\n```\n```trawl\n4 .\n```") == "4 .\n"
+    assert fc.submission("```python\nprint(1)\n```") is None
+    assert fc.submission("no code here") is None
+
+
+def test_the_judge_checks_30_terms_and_counts_tokens():
+    c = a_catch()
+    assert len(c["check"]) == fc.CHECK and c["check"][:fc.TERMS] == c["terms"]
+    robot = fc.score(c["code"])
+    thirty = c["code"].replace(f" {fc.TERMS} ", f" {fc.CHECK} ", 1)
+    v = fc.judge(thirty, c, robot)
+    assert v["ok"] and not v["record"] and v["tokens"] == robot  # same length isn't a record
+    assert fc.judge(thirty, c, robot + 1)["record"]
+    assert fc.score("# a long comment\n1 .") == 2  # comments don't count
+    short = fc.judge(c["code"], c, robot)  # the shown 20 aren't enough
+    assert not short["ok"] and "only 20 numbers" in short["reason"]
+    table = " ".join(f"{t} ." for t in c["check"][:29]) + " 1 ."
+    assert "term 30 should be" in fc.judge(table, c, 999)["reason"]  # a guess at the hidden terms fails
+    assert "error" in fc.judge("1 0 / .", c, 999)["reason"]
+    assert "only `use stdlib`" in fc.judge("use ../../secret 1 .", c, 999)["reason"]
+
+
+def test_the_reply_never_pings_or_links_from_player_text():
+    c = a_catch()
+    v = {"ok": False, "record": False, "tokens": 3, "reason": "no word `@octocat` <b>hi</b> see #1"}
+    text = fc.reply(v, "player1", c, 10, None)
+    assert "@octocat" not in text and "<b>" not in text and "#1" not in text and "`@" not in text
+    win = fc.reply({"ok": True, "record": True, "tokens": 9, "reason": ""}, "player1", c, 10, None)
+    assert "Trophy Wall" in win and "new record" in win
+
+
+def test_judge_then_record_puts_a_winner_on_the_wall():
+    c = a_catch()
+    with tempfile.TemporaryDirectory() as d:
+        d = Path(d)
+        (d / "catches.jsonl").write_text(json.dumps(c) + "\n", encoding="utf-8")
+        golf = c["code"].replace(f" {fc.TERMS} ", f" {fc.CHECK} ", 1)
+        robot = fc.score(c["code"])
+        # pretend the record to beat is longer than the robot's key, so the robot's own 30-term version wins it
+        (d / "wall.json").write_text(json.dumps({c["id"]: {"tokens": robot + 1, "robot": robot + 1, "login": "x",
+                                                            "url": fc.REPO + "/issues/1"}}), encoding="utf-8")
+        event = {"issue": {"state": "open", "body": f"<!-- fresh-catch: {c['id']} -->"},
+                 "comment": {"body": f"mine:\n```trawl\n{golf}```", "user": {"login": "fish-er", "type": "User"},
+                             "html_url": fc.REPO + "/issues/9#issuecomment-1"}}
+        (d / "e.json").write_text(json.dumps(event), encoding="utf-8")
+        fc.main(["judge", "--event", str(d / "e.json"), "--out", str(d), "--verdict", str(d / "v.json")])
+        v = json.loads((d / "v.json").read_text(encoding="utf-8"))
+        assert v["ok"] and v["record"] and v["login"] == "fish-er"
+        fc.main(["record", "--out", str(d), "--verdict", str(d / "v.json")])
+        wall = json.loads((d / "wall.json").read_text(encoding="utf-8"))
+        assert wall[c["id"]]["login"] == "fish-er" and wall[c["id"]]["tokens"] == robot
+        assert "fish-er" in (d / "README.md").read_text(encoding="utf-8")
+        # the same verdict again isn't a new record
+        fc.main(["record", "--out", str(d), "--verdict", str(d / "v.json")])
+        assert json.loads((d / "wall.json").read_text(encoding="utf-8")) == wall
+        # bots and closed issues are never judged
+        for change in ({"comment": dict(event["comment"], user={"login": "b", "type": "Bot"})},
+                       {"issue": dict(event["issue"], state="closed")}):
+            (d / "e.json").write_text(json.dumps(dict(event, **change)), encoding="utf-8")
+            fc.main(["judge", "--event", str(d / "e.json"), "--out", str(d), "--verdict", str(d / "v.json")])
+            assert json.loads((d / "v.json").read_text(encoding="utf-8")) == {"skip": True}
+
+
+def test_challenges_roll_three_at_a_time_and_never_twice():
+    c = a_catch()
+    calls, issues = [], [
+        {"number": n, "state": "open", "body": f"<!-- fresh-catch: 2026-12-0{n}-1 -->"} for n in (1, 2, 3)]
+
+    def api(path, *args, data=None):
+        calls.append((path, args, data))
+        if path.endswith(f"issues?labels={fc.LABEL}&state=all&per_page=100"):
+            return issues
+        if data is not None:
+            return {"number": 4}
+        return None
+
+    with tempfile.TemporaryDirectory() as d:
+        (Path(d) / "catches.jsonl").write_text(json.dumps(c) + "\n", encoding="utf-8")
+        assert fc.open_challenge("o/r", Path(d), api) == 4
+        closed = [p for p, a, _ in calls if "state=closed" in a]
+        assert closed == ["repos/o/r/issues/1"]  # only the oldest closes: 2 old + 1 new = 3 open
+        made = [x for x in calls if x[2] is not None][0][2]
+        assert made["labels"] == [fc.LABEL] and f"<!-- fresh-catch: {c['id']} -->" in made["body"]
+        issues.append({"number": 4, "state": "open", "body": made["body"]})
+        calls.clear()
+        assert fc.open_challenge("o/r", Path(d), api) is None  # this catch already has its issue
+        assert not [x for x in calls if x[2] is not None]
 
 
 if __name__ == "__main__":

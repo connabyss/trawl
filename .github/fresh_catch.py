@@ -14,7 +14,13 @@ How a night goes (plain Python and Trawl's own interpreter, no AI):
 Each catch is dated in git (the `fresh-catch` branch) and ships with its Trawl program as the answer key, so it
 can't be in the training data of any AI trained before that date. These are never submitted to the OEIS.
 
-  python .github/fresh_catch.py --oeis stripped.gz --out DIR [--date YYYY-MM-DD]
+The game: the night's best catch gets a challenge issue (at most 3 open; the oldest closes itself). Anyone who
+comments a Trawl program that prints its first 30 terms in fewer tokens than the record goes on the Trophy Wall.
+
+  python .github/fresh_catch.py catch --oeis stripped.gz --out DIR [--date YYYY-MM-DD]
+  python .github/fresh_catch.py challenge --out DIR --repo OWNER/NAME     (opens/closes issues with gh api)
+  python .github/fresh_catch.py judge --event EVENT.json --out DIR --verdict V.json   (runs the player's program)
+  python .github/fresh_catch.py record --out DIR --verdict V.json                     (updates the wall)
 """
 import argparse
 import datetime as dt
@@ -23,14 +29,19 @@ import hashlib
 import json
 import random
 import re
+import subprocess
 import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 from trawl.interp import TrawlError, run_source  # noqa: E402
+from trawl.lang import tokens  # noqa: E402
 
 TERMS = 20          # terms each catch prints
+CHECK = 30          # terms a player's program must print (only the first 20 are shown)
+OPEN = 3            # challenge issues open at once, at most
+LABEL = "fresh-catch"
 WINDOW = 8          # any this many terms in a row found in the OEIS = not fresh
 KEEP = 3            # catches per night
 TRIES = 4000        # programs tried per night, at most
@@ -87,8 +98,8 @@ def river(rng):
         op, joiner = ("+", "plus") if shape == "plus" else ("*", "times")
         step, rule = f"dup {p_code} over {q_code} {op} +", f"x + ({p_words}) {joiner} ({q_words})"
     words = f"start at {start}, then x becomes {rule}"
-    code = f": step {step} ;\n{start} {TERMS} [ swap dup . step swap 1 - ] drop drop\n"
-    return {"family": "river", "rule": words, "code": code}
+    template = f": step {step} ;\n{start} {{n}} [ swap dup . step swap 1 - ] drop drop\n"
+    return {"family": "river", "rule": words, "template": template}
 
 
 def net(rng):
@@ -101,22 +112,27 @@ def net(rng):
         t_code, t_words = f"dup {t_code} swap {u_code} *", f"{t_words}, and {u_words}"
     first = 2 if "spf" in t_code else 1  # spf needs n >= 2
     words = f"the numbers n >= {first} where {t_words}"
-    code = (f": ok {t_code} ;\n0 1 bury\n"
-            f"{first} 1 [ drop dup ok if dup . 1 dig 1 + 1 bury then 1 + 1 dig {TERMS} < ] drop drop\n")
-    return {"family": "net", "rule": words, "code": code}
+    template = (f": ok {t_code} ;\n0 1 bury\n"
+                f"{first} 1 [ drop dup ok if dup . 1 dig 1 + 1 bury then 1 + 1 dig {{n}} < ] drop drop\n")
+    return {"family": "net", "rule": words, "template": template}
 
 
-def terms_of(code):
-    """First TERMS numbers the program prints, or None if it fails, runs too long or prints junk."""
+def printed(code, max_steps=MAX_STEPS):
+    """(the numbers a program prints, None) or (None, why it failed)."""
     try:
-        out, _ = run_source(code, max_steps=MAX_STEPS)
-    except (TrawlError, RecursionError):
-        return None
+        out, _ = run_source(code, max_steps=max_steps)
+    except (TrawlError, RecursionError) as e:
+        return None, str(e)
     try:
-        nums = [int(t) for t in out.split()]
+        return [int(t) for t in out.split()], None
     except ValueError:
-        return None
-    return nums if len(nums) == TERMS else None
+        return None, "it printed something that isn't a number"
+
+
+def terms_of(code, n=TERMS):
+    """The first n numbers the program prints, or None if it fails, runs too long, prints junk or too few."""
+    nums, _ = printed(code)
+    return nums if nums is not None and len(nums) == n else None
 
 
 def dull(terms):
@@ -199,14 +215,18 @@ def night(oeis, date, seen=()):
     pool, tried = [], set()
     for _ in range(TRIES):
         cand = (river if rng.random() < 0.5 else net)(rng)
-        if cand is None or cand["code"] in tried:
+        if cand is None or cand["template"] in tried:
             continue
-        tried.add(cand["code"])
+        tried.add(cand["template"])
+        cand["code"] = cand["template"].format(n=TERMS)
         terms = terms_of(cand["code"])
         if terms is None or dull(terms) or tuple(terms) in seen or not oeis.fresh(terms):
             continue
         seen.add(tuple(terms))
         cand["terms"] = terms
+        cand["check"] = terms_of(cand.pop("template").format(n=CHECK), CHECK)  # the 30 terms the game checks
+        if cand["check"] is None or cand["check"][:TERMS] != terms:
+            continue
         cand["agrees"], cand["relative"] = oeis.closest(terms)
         pool.append(cand)
         if len(pool) >= POOL:
@@ -237,8 +257,9 @@ def oeis_link(terms):
     return "https://oeis.org/search?q=" + ",".join(map(str, terms[:WINDOW]))
 
 
-def page(catches):
-    """README.md for the fresh-catch branch, newest night first."""
+def page(catches, wall=None):
+    """README.md for the fresh-catch branch: the Trophy Wall, then every night, newest first."""
+    wall = wall or {}
     nights = {}
     for c in catches:
         nights.setdefault(c["date"], []).append(c)
@@ -250,14 +271,29 @@ def page(catches):
         "row of a catch appear anywhere in that day's copy of all of it. No AI writes them; a random number generator "
         "seeded with the date picks the parts, and [the code is short](" + REPO + "/blob/main/.github/fresh_catch.py).",
         "",
-        "**Why it's useful:** an AI can't have memorized a sequence that was made after it was trained "
-        "([models do fake OEIS tasks with memorized tables](https://arxiv.org/abs/2411.04372)). Give one only the "
-        "terms and ask for the rule. Every catch is dated by its git commit, and its `.trawl` file is the answer key.",
+        "**Out-fish the robot.** Each night's best catch gets its own [challenge issue](" + REPO + "/issues?q=label%3A"
+        + LABEL + "). Comment a Trawl program, in a ```` ```trawl ```` block, that prints its first 30 terms (only 20 are "
+        "shown) in fewer tokens than the robot's own answer key. A robot checks it within a few minutes, and the "
+        "shortest one lands on the Trophy Wall below. Peeking at the answer key is allowed; the record to beat is "
+        "its length.",
         "",
-        "Each line says how close the OEIS came: \"agrees with A###### for 6 terms\" means that entry starts the "
-        "same way and then splits off. These are never submitted to the OEIS.",
+        "**Why AIs should care:** an AI can't have memorized a sequence made after it was trained "
+        "([models do fake OEIS tasks with memorized tables](https://arxiv.org/abs/2411.04372)). Give one only the "
+        "terms and ask for the rule. Every catch is dated by its git commit. These are never submitted to the OEIS.",
+        "",
+        "## Trophy Wall",
         "",
     ]
+    if wall:
+        out += ["| Catch | Record | Robot's answer key | Caught by |", "|---|---|---|---|"]
+        for cid in sorted(wall, reverse=True):
+            w = wall[cid]
+            out.append(f"| [{cid}](catches/{cid}.trawl) | **{w['tokens']} tokens** | {w['robot']} tokens | "
+                       f"[{w['login']}](https://github.com/{w['login']}) ([program]({w['url']})) |")
+    else:
+        out.append("Nobody has out-fished the robot yet. [Be the first](" + REPO + "/issues?q=label%3A" + LABEL
+                   + "+is%3Aopen).")
+    out.append("")
     for date in sorted(nights, reverse=True):
         out += [f"## {date}", ""]
         for c in nights[date]:
@@ -268,7 +304,7 @@ def page(catches):
                 f"**{c['id']}**: {shown}, ...",
                 "",
                 f"Closest in the OEIS: {rel} ([search it yourself]({oeis_link(c['terms'])})). "
-                f"Answer key: [{c['id']}.trawl](catches/{c['id']}.trawl)",
+                f"Answer key ({score(c['code'])} tokens): [{c['id']}.trawl](catches/{c['id']}.trawl)",
                 "",
                 "<details><summary>The rule (spoiler)</summary>",
                 "",
@@ -280,17 +316,139 @@ def page(catches):
     return "\n".join(out)
 
 
-def main(argv=None):
-    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--oeis", required=True, help="oeis.org/stripped.gz, downloaded")
-    ap.add_argument("--out", required=True, help="a checkout of the fresh-catch branch (or an empty folder)")
-    ap.add_argument("--date", default=dt.datetime.now(dt.timezone.utc).date().isoformat())
-    args = ap.parse_args(argv)
-    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date):
-        sys.exit("~ --date must look like 2026-12-10")
+# ---------- the game: challenge issues and the judge ----------
+
+def score(code):
+    """A program's length in tokens, the way Trawl reads it: comments don't count."""
+    return len(tokens(code))
+
+
+LIBS = {"stdlib", "numbers", "orbits"}
+FENCE = re.compile(r"^[ ]{0,3}(`{3,}|~{3,})[ \t]*(\w*)[^\n]*\n(.*?)^[ ]{0,3}\1[ \t]*$", re.M | re.S)
+
+
+def submission(comment):
+    """The Trawl program in a comment: the first ```trawl block, else the first plain ``` block. None if none."""
+    blocks = [(m.group(2).lower(), m.group(3)) for m in FENCE.finditer(comment.replace("\r\n", "\n"))]
+    for lang, body in blocks:
+        if lang in ("trawl", "tide"):
+            return body
+    for lang, body in blocks:
+        if not lang:
+            return body
+    return None
+
+
+def judge(code, catch, best):
+    """The verdict on one player's program: a dict with ok, record, tokens and a plain reason."""
+    toks = tokens(code)
+    for i, t in enumerate(toks):
+        if t.text == "use" and (i + 1 >= len(toks) or toks[i + 1].text not in LIBS):
+            return {"ok": False, "record": False, "tokens": len(toks),
+                    "reason": "only `use stdlib`, `use numbers` and `use orbits` are allowed here"}
+    nums, err = printed(code)
+    want = catch["check"]
+    if nums is None:
+        return {"ok": False, "record": False, "tokens": len(toks), "reason": f"it stopped with an error: {err}"}
+    for i, w in enumerate(want):
+        if i >= len(nums):
+            return {"ok": False, "record": False, "tokens": len(toks),
+                    "reason": f"it printed only {len(nums)} numbers; it needs the first {CHECK}"}
+        if nums[i] != w:
+            return {"ok": False, "record": False, "tokens": len(toks),
+                    "reason": f"term {i + 1} should be {w}, but it printed {nums[i]}"}
+    return {"ok": True, "record": len(toks) < best, "tokens": len(toks), "reason": ""}
+
+
+def safe(text, limit=300):
+    """Text from a player's program, made safe to show in a comment: no mentions, links or markup."""
+    text = text[:limit].replace("`", "'").replace("@", "@​").replace("<", "&lt;").replace("\n", " ")
+    return text.replace("#", "#​")
+
+
+def reply(verdict, login, catch, best, best_by):
+    """The robot's answer to a player."""
+    robot = score(catch["code"])
+    if not verdict["ok"]:
+        return (f"Not this time, {login}: {safe(verdict['reason'])}.\n\nThe program has to print the first {CHECK} "
+                f"terms of {catch['id']} and stop. Fix it and comment again.")
+    if verdict["record"]:
+        return (f"Caught it, {login}! {verdict['tokens']} tokens, the new record for {catch['id']} "
+                f"(the robot needed {robot}). You're on the [Trophy Wall]({REPO}/tree/{BRANCH}#trophy-wall).")
+    holder = f"{best_by}'s" if best_by else "the robot's"
+    return (f"Right answer, {login}: all {CHECK} terms match, in {verdict['tokens']} tokens. The record is "
+            f"{holder} {best}, so it has to be shorter than that to make the wall.")
+
+
+def challenge_text(c):
+    shown = ", ".join(map(str, c["terms"]))
+    return (f"<!-- fresh-catch: {c['id']} -->\n"
+            f"Trawl made up this sequence on {c['date']}, and no 8 of its terms in a row appear anywhere in the OEIS:\n\n"
+            f"**{shown}, ...**\n\n"
+            f"**Out-fish the robot:** comment a Trawl program that prints the first {CHECK} terms (only 20 are shown "
+            f"here) in fewer than **{score(c['code'])} tokens**, the length of the robot's own answer key. Put it in a "
+            f"code block that starts with ```` ```trawl ````. A robot runs it within a few minutes, and the shortest "
+            f"one goes on the [Trophy Wall]({REPO}/tree/{BRANCH}#trophy-wall).\n\n"
+            f"Comments don't count as tokens, so explain your trick. `use stdlib` is fine. Try programs in the "
+            f"[playground](https://connabyss.github.io/trawl/) first. No signup, no claiming: everyone plays at once.\n\n"
+            f"Stuck? The rule hides in the answer key ([{c['id']}.trawl]({REPO}/blob/{BRANCH}/catches/{c['id']}.trawl)), "
+            f"and [OEIS has nothing]({oeis_link(c['terms'])}) that runs 8 terms the same way. This issue closes "
+            f"itself when a newer catch needs the room ({OPEN} are open at once).")
+
+
+def gh(*args, data=None):
+    cmd = ["gh", "api", *args]
+    if data is not None:
+        cmd += ["--input", "-"]
+    r = subprocess.run(cmd, input=json.dumps(data) if data is not None else None,
+                       capture_output=True, text=True, encoding="utf-8", check=True)
+    return json.loads(r.stdout) if r.stdout.strip() else None
+
+
+def open_challenge(repo, out, api=gh):
+    """Open an issue for the newest night's best catch; close the oldest ones so at most OPEN stay open."""
+    catches = load(out / "catches.jsonl")
+    wall = load_wall(out)
+    if not catches:
+        return None
+    top = [c for c in catches if c["date"] == catches[-1]["date"]][0]
+    try:
+        api(f"repos/{repo}/labels", "-X", "POST", "-f", f"name={LABEL}", "-f", "color=0c2c1f",
+            "-f", "description=A Fresh Catch challenge: out-fish the robot")
+    except subprocess.CalledProcessError:
+        pass  # the label is already there
+    issues = api(f"repos/{repo}/issues?labels={LABEL}&state=all&per_page=100") or []
+    if any(f"<!-- fresh-catch: {top['id']} -->" in (i.get("body") or "") for i in issues):
+        return None  # never two issues for one catch
+    still = sorted((i for i in issues if i["state"] == "open"), key=lambda i: i["number"])
+    for old in still[:max(0, len(still) - OPEN + 1)]:
+        m = re.search(r"<!-- fresh-catch: (\S+) -->", old.get("body") or "")
+        w = wall.get(m.group(1)) if m else None
+        note = (f"Closing to make room for a new catch. Final record: {w['tokens']} tokens by {w['login']}."
+                if w else "Closing to make room for a new catch. Nobody out-fished the robot on this one.")
+        api(f"repos/{repo}/issues/{old['number']}/comments", "-X", "POST", "-f", f"body={note}")
+        api(f"repos/{repo}/issues/{old['number']}", "-X", "PATCH", "-f", "state=closed", "-f", "state_reason=completed")
+    made = api(f"repos/{repo}/issues", "-X", "POST", data={
+        "title": f"Fresh Catch {top['id']}: out-fish the robot", "body": challenge_text(top), "labels": [LABEL]})
+    return made["number"] if made else None
+
+
+def load(path):
+    path = Path(path)
+    if not path.exists():
+        return []
+    return [json.loads(ln) for ln in path.read_text(encoding="utf-8").splitlines() if ln.strip()]
+
+
+def load_wall(out):
+    p = Path(out) / "wall.json"
+    return json.loads(p.read_text(encoding="utf-8")) if p.exists() else {}
+
+
+def catch_cmd(args):
     out = Path(args.out)
     log = out / "catches.jsonl"
-    old = [json.loads(ln) for ln in log.read_text(encoding="utf-8").splitlines() if ln.strip()] if log.exists() else []
+    old = load(log)
     if any(c["date"] == args.date for c in old):
         print(f"already caught on {args.date}, nothing to do")
         return 0
@@ -305,12 +463,84 @@ def main(argv=None):
         c.update(id=f"{args.date}-{i}", date=args.date, oeis_count=oeis.count, oeis_sha256=oeis.sha256)
         (out / "catches" / f"{c['id']}.trawl").write_text(program_file(c), encoding="utf-8")
         print(f"{c['id']}: {', '.join(map(str, c['terms'][:10]))}, ... | {c['rule']} | agrees {c['agrees']} {c['relative']}")
-    allc = old + new
     with log.open("a", encoding="utf-8") as f:
         for c in new:
             f.write(json.dumps(c, sort_keys=True) + "\n")
-    (out / "README.md").write_text(page(allc), encoding="utf-8")
+    (out / "README.md").write_text(page(old + new, load_wall(out)), encoding="utf-8")
     return 0
+
+
+def judge_cmd(args):
+    """Read the issue_comment event, judge the program in it, write the verdict as JSON. Touches nothing else."""
+    event = json.loads(Path(args.event).read_text(encoding="utf-8"))
+    out = Path(args.out)
+    m = re.search(r"<!-- fresh-catch: (\S+) -->", event["issue"].get("body") or "")
+    code = submission(event["comment"].get("body") or "")
+    verdict = {"skip": True}
+    player = event["comment"].get("user") or {}
+    if m and code is not None and player.get("type") != "Bot" and event["issue"].get("state") == "open":
+        catch = next((c for c in load(out / "catches.jsonl") if c["id"] == m.group(1)), None)
+        if catch is not None:
+            wall = load_wall(out)
+            best = wall.get(catch["id"], {}).get("tokens", score(catch["code"]))
+            v = judge(code, catch, best)
+            login = event["comment"]["user"]["login"]
+            v.update(skip=False, id=catch["id"], login=login, url=event["comment"]["html_url"],
+                     robot=score(catch["code"]), best=best,
+                     text=reply(v, login, catch, best, wall.get(catch["id"], {}).get("login")))
+            verdict = v
+    Path(args.verdict).write_text(json.dumps(verdict), encoding="utf-8")
+    print(json.dumps(verdict, indent=1))
+    return 0
+
+
+def record_cmd(args):
+    """Put a winning verdict on the Trophy Wall (wall.json and the page), if it still beats the record."""
+    out = Path(args.out)
+    v = json.loads(Path(args.verdict).read_text(encoding="utf-8"))
+    if v.get("skip") or not v.get("record"):
+        return 0
+    wall = load_wall(out)
+    if v["tokens"] >= wall.get(v["id"], {}).get("tokens", v["robot"]):
+        print("someone beat it first, nothing to record")
+        return 0
+    if not re.fullmatch(r"[A-Za-z0-9-]{1,39}", v["login"]) or not v["url"].startswith(REPO + "/issues/"):
+        sys.exit("~ that verdict doesn't look like one the judge wrote")
+    wall[v["id"]] = {"tokens": v["tokens"], "robot": v["robot"], "login": v["login"], "url": v["url"]}
+    (out / "wall.json").write_text(json.dumps(wall, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    (out / "README.md").write_text(page(load(out / "catches.jsonl"), wall), encoding="utf-8")
+    print(f"on the wall: {v['id']} {v['tokens']} tokens by {v['login']}")
+    return 0
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("catch", help="tonight's catches")
+    c.add_argument("--oeis", required=True, help="oeis.org/stripped.gz, downloaded")
+    c.add_argument("--out", required=True, help="a checkout of the fresh-catch branch (or an empty folder)")
+    c.add_argument("--date", default=dt.datetime.now(dt.timezone.utc).date().isoformat())
+    o = sub.add_parser("challenge", help="open the newest catch's challenge issue")
+    o.add_argument("--out", required=True)
+    o.add_argument("--repo", required=True)
+    j = sub.add_parser("judge", help="judge the program in an issue comment")
+    j.add_argument("--event", required=True)
+    j.add_argument("--out", required=True)
+    j.add_argument("--verdict", required=True)
+    r = sub.add_parser("record", help="put a winning verdict on the Trophy Wall")
+    r.add_argument("--out", required=True)
+    r.add_argument("--verdict", required=True)
+    args = ap.parse_args(argv)
+    if args.cmd == "catch":
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.date):
+            sys.exit("~ --date must look like 2026-12-10")
+        return catch_cmd(args)
+    if args.cmd == "challenge":
+        print(f"challenge issue: {open_challenge(args.repo, Path(args.out))}")
+        return 0
+    if args.cmd == "judge":
+        return judge_cmd(args)
+    return record_cmd(args)
 
 
 if __name__ == "__main__":

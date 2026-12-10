@@ -3,12 +3,16 @@ name: Fresh Catch
 # Every night: download that day's copy of the whole OEIS (oeis.org/stripped.gz, one download, nothing else; the
 # OEIS asks robots not to use /search), have Trawl make up small programs, and keep the 3 best sequences that the
 # OEIS has never seen (.github/fresh_catch.py). They go on the `fresh-catch` branch, never main, with their Trawl
-# programs as answer keys. Plain Python and Trawl, no AI. Nothing is ever sent to the OEIS.
-# On a pull request that changes the script or this file: the same night, run for real, but nothing is pushed.
+# programs as answer keys, and the best one gets an "out-fish the robot" challenge issue (3 open at most).
+# When someone comments a Trawl program on a challenge, a judge with no write access runs it; a second job posts the
+# verdict and puts a new record on the Trophy Wall. Plain Python and Trawl, no AI. Nothing is ever sent to the OEIS.
+# On a pull request that changes the script or this file: a real night, but nothing is pushed or opened.
 on:
   schedule:
     - cron: '23 10 * * *'   # every day, 5:23 AM Eastern
   workflow_dispatch:
+  issue_comment:
+    types: [created]
   pull_request:
     paths:
       - .github/fresh_catch.py
@@ -18,16 +22,20 @@ on:
 permissions: {}
 
 concurrency:
-  group: fresh-catch-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  group: fresh-catch-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'issue_comment' && format('comment-{0}', github.event.comment.id) || 'live' }}
   cancel-in-progress: false
 
 jobs:
   catch:
-    if: github.repository == 'connabyss/trawl'
+    if: github.repository == 'connabyss/trawl' && github.event_name != 'issue_comment'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: write  # one commit a night to the `fresh-catch` branch, never to main (pull requests push nothing)
+      issues: write    # the night's challenge issue (pull requests open nothing)
+    concurrency:
+      group: fresh-catch-branch-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -49,10 +57,13 @@ jobs:
           git init -q
           if git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch; then git checkout -q FETCH_HEAD; else git checkout -q --orphan fresh-catch; fi
       - name: Catch tonight's sequences
-        run: python .github/fresh_catch.py --oeis "$RUNNER_TEMP/stripped.gz" --out "$RUNNER_TEMP/c"
-      - name: Show the page (pull request dry run)
+        run: python .github/fresh_catch.py catch --oeis "$RUNNER_TEMP/stripped.gz" --out "$RUNNER_TEMP/c"
+      - name: Show the page and the challenge (pull request dry run)
         if: github.event_name == 'pull_request'
-        run: cat "$RUNNER_TEMP/c/README.md"
+        run: |
+          cat "$RUNNER_TEMP/c/README.md"
+          echo "----- the challenge issue it would open -----"
+          python -c "import json,sys; sys.path.insert(0,'.github'); import fresh_catch as f; print(f.challenge_text(f.load(sys.argv[1])[0]))" "$RUNNER_TEMP/c/catches.jsonl"
       - name: Add them to the fresh-catch branch
         if: github.event_name != 'pull_request'
         env:
@@ -67,3 +78,95 @@ jobs:
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
           git commit -q -m "fresh catch: $(date -u +%F)"
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/fresh-catch
+      - name: Open the challenge issue
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python .github/fresh_catch.py challenge --out "$RUNNER_TEMP/c" --repo "$REPO"
+
+  # Runs a stranger's program, so it gets no token and no write access at all. Its only output is the verdict.
+  judge:
+    if: >-
+      github.repository == 'connabyss/trawl' && github.event_name == 'issue_comment' &&
+      !github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'fresh-catch') &&
+      contains(github.event.comment.body, '```')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Get the catches and the wall
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c" && cd "$RUNNER_TEMP/c"
+          git init -q && git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch && git checkout -q FETCH_HEAD
+      - name: Run the program and judge it
+        run: |
+          mkdir -p verdict
+          timeout 180 python .github/fresh_catch.py judge --event "$GITHUB_EVENT_PATH" --out "$RUNNER_TEMP/c" --verdict verdict/verdict.json \
+            || echo '{"skip": false, "ok": false, "record": false, "text": "Not this time: the program ran out of time or memory before the judge could finish. It has to print the first 30 terms and stop."}' > verdict/verdict.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: verdict
+          path: verdict/verdict.json
+
+  # Never runs the player's program: it only reads the judge's verdict, posts it and records a win.
+  post:
+    needs: judge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write  # wall.json and the page on the `fresh-catch` branch
+      issues: write    # the reply to the player
+    concurrency:
+      group: fresh-catch-branch-live
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: verdict
+          path: verdict
+      - name: Record a new best on the Trophy Wall
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c" && cd "$RUNNER_TEMP/c"
+          git init -q && git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch && git checkout -q FETCH_HEAD
+          cd "$GITHUB_WORKSPACE"
+          python .github/fresh_catch.py record --out "$RUNNER_TEMP/c" --verdict verdict/verdict.json
+          cd "$RUNNER_TEMP/c"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then exit 0; fi
+          git commit -q -m "fresh catch: new record"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/fresh-catch
+      - name: Answer the player
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          python - <<'PY' > reply.json
+          import json
+          v = json.load(open("verdict/verdict.json", encoding="utf-8"))
+          print(json.dumps({"body": v.get("text", "")} if not v.get("skip") else {}))
+          PY
+          if grep -q '"body"' reply.json; then gh api "repos/${REPO}/issues/${ISSUE}/comments" --input reply.json > /dev/null; fi
