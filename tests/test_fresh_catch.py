@@ -154,13 +154,20 @@ def test_the_judge_checks_30_terms_and_counts_tokens():
     assert "term 30 should be" in fc.judge(table, c, 999)["reason"]  # a guess at the hidden terms fails
     assert "error" in fc.judge("1 0 / .", c, 999)["reason"]
     assert "only `use stdlib`" in fc.judge("use ../../secret 1 .", c, 999)["reason"]
+    # a byte-order mark in front can't sneak a `use` past the check (the parser drops it before reading)
+    assert "only `use stdlib`" in fc.judge("\ufeffuse ../tests/programs/hello", c, 999)["reason"]
+    assert "only `use stdlib`" in fc.judge("1 . \ufeffuse ../tests/programs/hello", c, 999)["reason"]
 
 
 def test_the_reply_never_pings_or_links_from_player_text():
     c = a_catch()
-    v = {"ok": False, "record": False, "tokens": 3, "reason": "no word `@octocat` <b>hi</b> see #1"}
+    v = {"ok": False, "record": False, "tokens": 3,
+         "reason": "no word `@octocat` <b>hi</b> see #1 [click](https://example.com)\n# big"}
     text = fc.reply(v, "player1", c, 10, None)
-    assert "@octocat" not in text and "<b>" not in text and "#1" not in text and "`@" not in text
+    shown = text.split("\n")[0]
+    assert "@octocat" not in text and "#1" not in text and "\n# big" not in text
+    # the player's words sit in one code span, where links and markup show as plain text
+    assert shown.count("`") == 2 and "[click](https://example.com)" in shown.split("`")[1]
     win = fc.reply({"ok": True, "record": True, "tokens": 9, "reason": ""}, "player1", c, 10, None)
     assert "Trophy Wall" in win and "new record" in win
 
@@ -186,9 +193,11 @@ def test_judge_then_record_puts_a_winner_on_the_wall():
         wall = json.loads((d / "wall.json").read_text(encoding="utf-8"))
         assert wall[c["id"]]["login"] == "fish-er" and wall[c["id"]]["tokens"] == robot
         assert "fish-er" in (d / "README.md").read_text(encoding="utf-8")
-        # the same verdict again isn't a new record
+        # the same verdict again isn't a new record, and its reply stops saying so
         fc.main(["record", "--out", str(d), "--verdict", str(d / "v.json")])
         assert json.loads((d / "wall.json").read_text(encoding="utf-8")) == wall
+        again = json.loads((d / "v.json").read_text(encoding="utf-8"))
+        assert not again["record"] and "new record" not in again["text"] and "got there first" in again["text"]
         # bots and closed issues are never judged
         for change in ({"comment": dict(event["comment"], user={"login": "b", "type": "Bot"})},
                        {"issue": dict(event["issue"], state="closed")}):

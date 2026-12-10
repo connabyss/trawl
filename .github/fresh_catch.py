@@ -341,6 +341,7 @@ def submission(comment):
 
 def judge(code, catch, best):
     """The verdict on one player's program: a dict with ok, record, tokens and a plain reason."""
+    code = code.replace("\ufeff", "")  # the parser drops a leading byte-order mark; check what it will really read
     toks = tokens(code)
     for i, t in enumerate(toks):
         if t.text == "use" and (i + 1 >= len(toks) or toks[i + 1].text not in LIBS):
@@ -361,8 +362,9 @@ def judge(code, catch, best):
 
 
 def safe(text, limit=300):
-    """Text from a player's program, made safe to show in a comment: no mentions, links or markup."""
-    text = text[:limit].replace("`", "'").replace("@", "@​").replace("<", "&lt;").replace("\n", " ")
+    """Text from a player's program, made safe to show inside a `code span` (reply() adds the backticks): no
+    backticks to break out of it, no mentions, no newlines. A code span shows links and markup as plain text."""
+    text = text[:limit].replace("`", "'").replace("@", "@​").replace("\n", " ")
     return text.replace("#", "#​")
 
 
@@ -370,7 +372,7 @@ def reply(verdict, login, catch, best, best_by):
     """The robot's answer to a player."""
     robot = score(catch["code"])
     if not verdict["ok"]:
-        return (f"Not this time, {login}: {safe(verdict['reason'])}.\n\nThe program has to print the first {CHECK} "
+        return (f"Not this time, {login}: `{safe(verdict['reason'])}`\n\nThe program has to print the first {CHECK} "
                 f"terms of {catch['id']} and stop. Fix it and comment again.")
     if verdict["record"]:
         return (f"Caught it, {login}! {verdict['tokens']} tokens, the new record for {catch['id']} "
@@ -501,7 +503,14 @@ def record_cmd(args):
     if v.get("skip") or not v.get("record"):
         return 0
     wall = load_wall(out)
-    if v["tokens"] >= wall.get(v["id"], {}).get("tokens", v["robot"]):
+    best = wall.get(v["id"], {})
+    if v["tokens"] >= best.get("tokens", v["robot"]):
+        # another winner landed between this program's judging and now: tell the player the truth
+        v["record"] = False
+        v["text"] = (f"Right answer, {v['login']}: all {CHECK} terms match, in {v['tokens']} tokens. But "
+                     f"{best.get('login', 'someone')} got there first with {best.get('tokens')}, so the record moved "
+                     f"while yours was being checked. Shave a token and try again!")
+        Path(args.verdict).write_text(json.dumps(v), encoding="utf-8")
         print("someone beat it first, nothing to record")
         return 0
     if not re.fullmatch(r"[A-Za-z0-9-]{1,39}", v["login"]) or not v["url"].startswith(REPO + "/issues/"):

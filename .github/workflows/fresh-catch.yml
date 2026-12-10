@@ -34,7 +34,7 @@ jobs:
       contents: write  # one commit a night to the `fresh-catch` branch, never to main
       issues: write    # the night's challenge issue
     concurrency:
-      group: fresh-catch-branch-live
+      group: fresh-catch-night
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -48,29 +48,30 @@ jobs:
           curl -fsSL --retry 4 --retry-delay 30 -A "trawl-fresh-catch (+https://github.com/connabyss/trawl)" \
             -o "$RUNNER_TEMP/stripped.gz" https://oeis.org/stripped.gz
           ls -l "$RUNNER_TEMP/stripped.gz"
-      - name: Get the fresh-catch branch
-        env:
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/c" && cd "$RUNNER_TEMP/c"
-          git init -q
-          if git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch; then git checkout -q FETCH_HEAD; else git checkout -q --orphan fresh-catch; fi
-      - name: Catch tonight's sequences
-        run: python .github/fresh_catch.py catch --oeis "$RUNNER_TEMP/stripped.gz" --out "$RUNNER_TEMP/c"
-      - name: Add them to the fresh-catch branch
+      - name: Catch tonight's sequences and add them to the fresh-catch branch
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          cd "$RUNNER_TEMP/c"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
-          git commit -q -m "fresh catch: $(date -u +%F)"
-          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/fresh-catch
+          # a winner can land on the branch while this runs; then the push is refused, so start again from the
+          # new tip (the night is the same for the same date and OEIS file, so the catches come out the same)
+          for try in 1 2 3 4; do
+            rm -rf "$RUNNER_TEMP/c" && mkdir -p "$RUNNER_TEMP/c" && cd "$RUNNER_TEMP/c"
+            git init -q
+            if git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch; then git checkout -q FETCH_HEAD; else git checkout -q --orphan fresh-catch; fi
+            cd "$GITHUB_WORKSPACE"
+            python .github/fresh_catch.py catch --oeis "$RUNNER_TEMP/stripped.gz" --out "$RUNNER_TEMP/c"
+            cd "$RUNNER_TEMP/c"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+            git commit -q -m "fresh catch: $(date -u +%F)"
+            if git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/fresh-catch; then exit 0; fi
+            echo "the branch moved, trying again ($try)"; sleep $((try * 5))
+          done
+          exit 1
       - name: Open the challenge issue
         env:
           GH_TOKEN: ${{ github.token }}
@@ -145,9 +146,6 @@ jobs:
     permissions:
       contents: write  # wall.json and the page on the `fresh-catch` branch
       issues: write    # the reply to the player
-    concurrency:
-      group: fresh-catch-branch-live
-      cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
@@ -165,17 +163,23 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/c" && cd "$RUNNER_TEMP/c"
-          git init -q && git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch && git checkout -q FETCH_HEAD
-          cd "$GITHUB_WORKSPACE"
-          python .github/fresh_catch.py record --out "$RUNNER_TEMP/c" --verdict verdict/verdict.json
-          cd "$RUNNER_TEMP/c"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then exit 0; fi
-          git commit -q -m "fresh catch: new record"
-          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/fresh-catch
+          # no queue to wait in (a waiting job can be dropped): if another winner or the night's catch pushes first,
+          # the push is refused, so fetch the new tip and decide again. A beaten record gets an honest reply instead.
+          for try in 1 2 3 4 5; do
+            rm -rf "$RUNNER_TEMP/c" && mkdir -p "$RUNNER_TEMP/c" && cd "$RUNNER_TEMP/c"
+            git init -q && git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch && git checkout -q FETCH_HEAD
+            cd "$GITHUB_WORKSPACE"
+            python .github/fresh_catch.py record --out "$RUNNER_TEMP/c" --verdict verdict/verdict.json
+            cd "$RUNNER_TEMP/c"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -q -m "fresh catch: new record"
+            if git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/fresh-catch; then exit 0; fi
+            echo "the branch moved, trying again ($try)"; sleep $((try * 3))
+          done
+          exit 1
       - name: Answer the player
         env:
           GH_TOKEN: ${{ github.token }}
