@@ -8,7 +8,7 @@ How a night goes (plain Python and Trawl's own interpreter, no AI):
   3. Run each one with Trawl's reference interpreter and take its first 20 terms.
   4. Throw it back if it's dull (repeats, a straight line) or if ANY 8 terms in a row appear anywhere in the
      OEIS, in any entry, at any position.
-  5. Keep the best 3 of the night: the ones an OEIS entry agreed with for the longest before splitting off
+  5. Keep the best 3 of the night: the near misses, whose first terms run longest in a row inside some OEIS entry
      (counted in digits, so matching big terms counts for more), at most 2 of one shape.
 
 Each catch is dated in git (the `fresh-catch` branch) and ships with its Trawl program as the answer key, so it
@@ -200,7 +200,7 @@ class Oeis:
         return all(self.find(terms[i:i + WINDOW]) is None for i in range(len(terms) - WINDOW + 1))
 
     def closest(self, terms):
-        """(k, A-number): the longest start of the sequence the OEIS has, and where."""
+        """(k, A-number): the most first terms of the sequence that appear in a row somewhere in one OEIS entry."""
         for k in range(min(WINDOW - 1, len(terms)), 2, -1):
             a = self.find(terms[:k])
             if a:
@@ -243,8 +243,8 @@ def night(oeis, date, seen=()):
 
 def program_file(c):
     """The .trawl answer key, with a header a stranger can read."""
-    rel = (f"# Closest thing in the OEIS: {c['relative']} agrees for the first {c['agrees']} terms, then splits off.\n"
-           if c["relative"] else "# Nothing in the OEIS even starts like this.\n")
+    rel = (f"# Closest thing in the OEIS: its first {c['agrees']} terms appear in a row in {c['relative']}, then it splits off.\n"
+           if c["relative"] else "# The OEIS doesn't even have its first 3 terms in a row.\n")
     return (f"# Fresh Catch {c['id']}: {c['rule']}.\n"
             f"# Made by Trawl on {c['date']}. No 8 terms in a row of it were anywhere in the OEIS that day\n"
             f"# (checked against all {c['oeis_count']:,} entries of oeis.org/stripped.gz, sha256 {c['oeis_sha256'][:12]}).\n"
@@ -298,8 +298,8 @@ def page(catches, wall=None):
         out += [f"## {date}", ""]
         for c in nights[date]:
             shown = ", ".join(map(str, c["terms"]))
-            rel = (f"agrees with [{c['relative']}](https://oeis.org/{c['relative']}) for {c['agrees']} terms, then splits"
-                   if c["relative"] else "nothing in the OEIS starts like it")
+            rel = (f"its first {c['agrees']} terms appear in a row in [{c['relative']}](https://oeis.org/{c['relative']}), "
+                   "then it splits off" if c["relative"] else "the OEIS doesn't even have its first 3 terms in a row")
             out += [
                 f"**{c['id']}**: {shown}, ...",
                 "",

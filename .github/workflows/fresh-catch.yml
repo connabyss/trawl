@@ -6,10 +6,10 @@ name: Fresh Catch
 # programs as answer keys, and the best one gets an "out-fish the robot" challenge issue (3 open at most).
 # When someone comments a Trawl program on a challenge, a judge with no write access runs it; a second job posts the
 # verdict and puts a new record on the Trophy Wall. Plain Python and Trawl, no AI. Nothing is ever sent to the OEIS.
-# On a pull request that changes the script or this file: a real night, but nothing is pushed or opened.
+# On a pull request that changes the script or this file: a real night from scratch in a read-only job (preview).
 on:
   schedule:
-    - cron: '23 10 * * *'   # every day, 5:23 AM Eastern
+    - cron: '23 10 * * *'   # every day at 10:23 UTC: 5:23 AM Eastern in winter, 6:23 AM in summer
   workflow_dispatch:
   issue_comment:
     types: [created]
@@ -27,14 +27,14 @@ concurrency:
 
 jobs:
   catch:
-    if: github.repository == 'connabyss/trawl' && github.event_name != 'issue_comment'
+    if: github.repository == 'connabyss/trawl' && github.event_name != 'issue_comment' && github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
-      contents: write  # one commit a night to the `fresh-catch` branch, never to main (pull requests push nothing)
-      issues: write    # the night's challenge issue (pull requests open nothing)
+      contents: write  # one commit a night to the `fresh-catch` branch, never to main
+      issues: write    # the night's challenge issue
     concurrency:
-      group: fresh-catch-branch-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+      group: fresh-catch-branch-live
       cancel-in-progress: false
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -58,14 +58,7 @@ jobs:
           if git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch; then git checkout -q FETCH_HEAD; else git checkout -q --orphan fresh-catch; fi
       - name: Catch tonight's sequences
         run: python .github/fresh_catch.py catch --oeis "$RUNNER_TEMP/stripped.gz" --out "$RUNNER_TEMP/c"
-      - name: Show the page and the challenge (pull request dry run)
-        if: github.event_name == 'pull_request'
-        run: |
-          cat "$RUNNER_TEMP/c/README.md"
-          echo "----- the challenge issue it would open -----"
-          python -c "import json,sys; sys.path.insert(0,'.github'); import fresh_catch as f; print(f.challenge_text(f.load(sys.argv[1])[0]))" "$RUNNER_TEMP/c/catches.jsonl"
       - name: Add them to the fresh-catch branch
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -79,11 +72,37 @@ jobs:
           git commit -q -m "fresh catch: $(date -u +%F)"
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/fresh-catch
       - name: Open the challenge issue
-        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: python .github/fresh_catch.py challenge --out "$RUNNER_TEMP/c" --repo "$REPO"
+
+  # Pull requests: the same night from an empty folder, so the changed code really runs. Read-only: it can't push.
+  preview:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Download today's OEIS (one file)
+        run: |
+          curl -fsSL --retry 4 --retry-delay 30 -A "trawl-fresh-catch (+https://github.com/connabyss/trawl)" \
+            -o "$RUNNER_TEMP/stripped.gz" https://oeis.org/stripped.gz
+          ls -l "$RUNNER_TEMP/stripped.gz"
+      - name: Catch a night from scratch
+        run: python .github/fresh_catch.py catch --oeis "$RUNNER_TEMP/stripped.gz" --out "$RUNNER_TEMP/c"
+      - name: Show the page and the challenge it would open
+        run: |
+          cat "$RUNNER_TEMP/c/README.md"
+          echo "----- the challenge issue it would open -----"
+          python -c "import sys; sys.path.insert(0,'.github'); import fresh_catch as f; print(f.challenge_text(f.load(sys.argv[1])[0]))" "$RUNNER_TEMP/c/catches.jsonl"
 
   # Runs a stranger's program, so it gets no token and no write access at all. Its only output is the verdict.
   judge:
