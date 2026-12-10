@@ -258,7 +258,7 @@ def test_a_timeout_is_a_failed_result_not_a_crash():
     assert str(code).startswith("timeout") and code != 0
 
 
-def test_a_system_with_no_result_counts_as_broken():
+def test_a_system_with_no_result_files_no_issue():
     import contextlib
     import io
     import json
@@ -282,7 +282,8 @@ def test_a_system_with_no_result_counts_as_broken():
             os.environ.pop("GITHUB_REPOSITORY")
         else:
             os.environ["GITHUB_REPOSITORY"] = saved[2]
-    assert "every OS passed" not in out.getvalue() and "windows-latest" in out.getvalue()
+    assert "every OS that ran passed" in out.getvalue() and "no result from windows-latest" in out.getvalue()
+    assert "<!-- seats:smoke -->" not in out.getvalue(), "a runner that never started is not a README break"
     assert calls == [], "a dry run must not create labels or issues"
 
 
