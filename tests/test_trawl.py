@@ -122,6 +122,7 @@ def test_words(engine, src, want):
     ("use stdlib 1 2 nip . 1 2 tuck .s", "2 <2 1 2> "),
     ("use stdlib 15 slow-fib . 0 slow-fib . 1 slow-fib .", "610 0 1 "),
     ("use stdlib 12 4 divides . 12 5 divides . 0 3 divides .", "1 0 1 "),
+    ("use stdlib 4 6 lcm . 0 5 lcm . 0 0 lcm . -4 6 lcm . 4 -6 lcm . 21 6 lcm .", "12 0 0 12 12 42 "),
     ("use stdlib 1 . cr 2 .", "1 \n2 "),
 ])
 def test_stdlib(engine, src, want):
@@ -153,6 +154,19 @@ def test_numbers_totient_and_sigma(engine):
     assert engine(big) == "1000002 1000004 524288 2097151 829440 15334088 \n"
     # the words leave the cells of the other words alone, and the stack below them
     assert engine("use numbers 7 720 2 vp 12 totient 12 sigma .s") == "<7 4 4 28> \n"
+
+
+def test_numbers_binomial(engine):
+    import math
+    src = "use numbers 10 3 binomial . 5 0 binomial . 3 5 binomial . 100 50 binomial . 5 -1 binomial . -3 2 binomial ."
+    assert engine(src) == "120 1 0 100891344545564193334812497256 0 0 \n"
+    # every C(n, k) for n up to 30, k from -1 to n + 1, against Python
+    pairs = [(n, k) for n in range(31) for k in range(-1, n + 2)]
+    src = "use numbers " + " ".join(f"{n} {k} binomial ." for n, k in pairs)
+    want = [math.comb(n, k) if 0 <= k <= n else 0 for n, k in pairs]
+    assert engine(src) == " ".join(map(str, want)) + " \n"
+    # the word leaves the cells of the other words alone, and the stack below it
+    assert engine("use numbers 7 720 2 vp 10 3 binomial 12 totient .s") == "<7 4 120 4> \n"
 
 
 def test_numbers_ndivisors_and_mobius(engine):

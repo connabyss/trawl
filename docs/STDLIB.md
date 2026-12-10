@@ -19,6 +19,7 @@ The original Tide toolbox, written in Tide itself. `use stdlib`
 | `fib` | `( n -- F(n) )` | fast, with a loop |
 | `slow-fib` | `( n -- F(n) )` | slow on purpose, a good job for pearls |
 | `gcd` | `( a b -- g )` | |
+| `lcm` | `( a b -- m )` | least common multiple, never negative: `4 6 lcm` is 12, and 0 with anything is 0 |
 | `divides` | `( a b -- flag )` | 1 if b divides a |
 | `prime` | `( n -- flag )` | now a built-in word, much faster (see the spec). `use stdlib` still works the same |
 | `cr` | `( -- )` | print a newline |
@@ -43,6 +44,7 @@ Working cells: -65535 .. -65280. Leave them alone in your programs.
 | `sigma` | `( n -- s )` | the sum of the divisors of n (n >= 1) |
 | `ndivisors` | `( n -- d )` | how many divisors n has (n >= 1): `12 ndivisors` is 6 |
 | `mobius` | `( n -- m )` | the Möbius function (n >= 1): 0 if a square above 1 divides n, otherwise 1 or -1 for an even or odd number of prime factors |
+| `binomial` | `( n k -- c )` | C(n, k), the ways to pick k things from n: `10 3 binomial` is 120, and 0 when k < 0 or k > n |
 
 ## orbits
 

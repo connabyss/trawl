@@ -10,5 +10,7 @@
 : fib 0 1 rot [ rot rot swap over + rot 1 - ] drop drop ;
 : slow-fib dup 2 < if else dup 1 - slow-fib swap 2 - slow-fib + then ;
 : gcd dup 0 = if drop else tuck % gcd then ;
+# lcm is never negative: -4 6 lcm is 12, like Python's math.lcm. 0 with anything is 0.
+: lcm over over gcd dup 0 = if drop drop drop 0 else rot swap / * abs then ;
 : divides % 0 = ;
 : cr 10 emit ;

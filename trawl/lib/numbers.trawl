@@ -19,6 +19,7 @@
 #   ndivisors ( n -- d )       how many divisors n has (n >= 1)
 #   mobius   ( n -- m )        0 if a square above 1 divides n, else 1 or -1 for an even
 #                              or odd number of prime factors (n >= 1)
+#   binomial ( n k -- c )      C(n, k), the ways to pick k things from n (0 if k < 0 or k > n)
 
 use stdlib
 
@@ -172,3 +173,18 @@ use stdlib
     -65529 dig -65529 dig * -65531 dig > 0 = ] drop
   -65531 dig 1 > if -65530 dig -1 * -65530 bury then
   -65530 dig ;
+
+# binomial uses cells -65527 .. -65524, which no other word here touches:
+#   -65527 n, -65526 k (then the smaller of k and n - k), -65525 the answer so far, -65524 i
+# C(n, i) = C(n, i - 1) * (n - i + 1) / i, and C(n, i - 1) * (n - i + 1) is always a multiple
+# of i, so every / is exact. A negative n has k > n for every k >= 0, so it gives 0.
+: binomial -65526 bury -65527 bury
+  -65526 dig 0 <  -65526 dig -65527 dig >  + if 0 else
+    -65527 dig -65526 dig - -65526 dig min -65526 bury
+    1 -65525 bury 1 -65524 bury
+    -65524 dig -65526 dig > 0 = [ drop
+      -65525 dig -65527 dig -65524 dig - 1 + * -65524 dig / -65525 bury
+      -65524 dig 1 + -65524 bury
+      -65524 dig -65526 dig > 0 = ] drop
+    -65525 dig
+  then ;
