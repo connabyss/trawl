@@ -168,6 +168,8 @@ def test_the_reply_never_pings_or_links_from_player_text():
     assert "@octocat" not in text and "#1" not in text and "\n# big" not in text
     # the player's words sit in one code span, where links and markup show as plain text
     assert shown.count("`") == 2 and "[click](https://example.com)" in shown.split("`")[1]
+    # and nothing is HTML-escaped there, or the player would read "&lt;b&gt;" instead of their own word
+    assert "<b>hi</b>" in shown.split("`")[1]
     win = fc.reply({"ok": True, "record": True, "tokens": 9, "reason": ""}, "player1", c, 10, None)
     assert "Trophy Wall" in win and "new record" in win
 
