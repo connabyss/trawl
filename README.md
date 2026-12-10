@@ -213,6 +213,14 @@ To check one of the results above yourself, or to rerun someone else's check, op
   [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/17427/badge)](https://www.bestpractices.dev/projects/17427)
   [![OpenSSF Scorecard](https://img.shields.io/ossf-scorecard/github.com/connabyss/trawl?label=openssf%20scorecard)](https://scorecard.dev/viewer/?uri=github.com/connabyss/trawl)
 
+## Fresh Catch: sequences nobody has seen
+
+Every night a free GitHub Action has Trawl make up small programs, runs them, and keeps the 3 sequences that
+appear nowhere in that day's copy of the whole OEIS (not even 8 terms in a row, anywhere). Each one is dated by its
+commit and comes with its Trawl program as the answer key, so no AI trained before that night can have memorized it.
+Give your favorite model the terms and ask for the rule. [See the catches](https://github.com/connabyss/trawl/tree/fresh-catch)
+(plain Python and Trawl, no AI: [.github/fresh_catch.py](https://github.com/connabyss/trawl/blob/main/.github/fresh_catch.py)).
+
 ## Tests
 
 ```

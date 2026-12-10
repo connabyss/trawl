@@ -1,0 +1,69 @@
+name: Fresh Catch
+
+# Every night: download that day's copy of the whole OEIS (oeis.org/stripped.gz, one download, nothing else; the
+# OEIS asks robots not to use /search), have Trawl make up small programs, and keep the 3 best sequences that the
+# OEIS has never seen (.github/fresh_catch.py). They go on the `fresh-catch` branch, never main, with their Trawl
+# programs as answer keys. Plain Python and Trawl, no AI. Nothing is ever sent to the OEIS.
+# On a pull request that changes the script or this file: the same night, run for real, but nothing is pushed.
+on:
+  schedule:
+    - cron: '23 10 * * *'   # every day, 5:23 AM Eastern
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - .github/fresh_catch.py
+      - .github/workflows/fresh-catch.yml
+      - trawl/interp.py
+
+permissions: {}
+
+concurrency:
+  group: fresh-catch-${{ github.event_name == 'pull_request' && github.ref || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  catch:
+    if: github.repository == 'connabyss/trawl'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write  # one commit a night to the `fresh-catch` branch, never to main (pull requests push nothing)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Download today's OEIS (one file)
+        run: |
+          curl -fsSL --retry 4 --retry-delay 30 -A "trawl-fresh-catch (+https://github.com/connabyss/trawl)" \
+            -o "$RUNNER_TEMP/stripped.gz" https://oeis.org/stripped.gz
+          ls -l "$RUNNER_TEMP/stripped.gz"
+      - name: Get the fresh-catch branch
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c" && cd "$RUNNER_TEMP/c"
+          git init -q
+          if git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch; then git checkout -q FETCH_HEAD; else git checkout -q --orphan fresh-catch; fi
+      - name: Catch tonight's sequences
+        run: python .github/fresh_catch.py --oeis "$RUNNER_TEMP/stripped.gz" --out "$RUNNER_TEMP/c"
+      - name: Show the page (pull request dry run)
+        if: github.event_name == 'pull_request'
+        run: cat "$RUNNER_TEMP/c/README.md"
+      - name: Add them to the fresh-catch branch
+        if: github.event_name != 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/c"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -q -m "fresh catch: $(date -u +%F)"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/fresh-catch
