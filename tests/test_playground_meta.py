@@ -25,3 +25,10 @@ def test_preview_image_is_published_with_the_page():
     assert len(data) < 1_000_000  # GitHub's social preview limit is 1 MB
     workflow = (ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8")
     assert "cp playground/og.png site/og.png" in workflow
+
+
+def test_the_keyboard_hint_says_ctrl_enter_also_stops_a_hunt():
+    # CH 12-10: "Ctrl + Enter runs it" was wrong mid-hunt, where the same keys stop it (runProgram toggles)
+    page = (ROOT / "playground" / "index.html").read_text(encoding="utf-8")
+    assert "<kbd>Enter</kbd> runs or stops it" in page
+    assert "if (running) { // Stop" in page  # the keys really do stop a running hunt
