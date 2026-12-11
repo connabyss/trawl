@@ -907,7 +907,10 @@ let pendingRun = false, runId = 0;
 const nowAt = { value: "", since: 0 };
 $("about-text").addEventListener("click", () => $("about").classList.toggle("open"));
 document.querySelector(".jump").addEventListener("click", (e) => { e.preventDefault(); $("code-panel").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth" }); });
-function loadExample(ex) { pick.value = ex.id; code.value = ex.src; showAbout(ex); renderKnobs(ex); paintCode(); }
+// the editor grows to fit the program, so no line hides below a scroll bar
+function fitCode() { code.style.height = "auto"; code.style.height = code.scrollHeight + 2 + "px"; }
+addEventListener("resize", fitCode);
+function loadExample(ex) { pick.value = ex.id; code.value = ex.src; showAbout(ex); renderKnobs(ex); paintCode(); fitCode(); }
 pick.addEventListener("change", () => {
   const ex = EXAMPLES.find((x) => x.id === pick.value);
   loadExample(ex); history.replaceState(null, "", "#" + ex.id);
@@ -932,13 +935,13 @@ $("share").addEventListener("click", async () => {
 function loadFromHash() {
   const h = location.hash.slice(1);
   if (h.startsWith("code=")) {
-    try { code.value = decode(h.slice(5)); showAbout(null); renderKnobs(null); paintCode(); pick.selectedIndex = -1; endIntro(); $("callout").hidden = true; return; } catch {}
+    try { code.value = decode(h.slice(5)); showAbout(null); renderKnobs(null); paintCode(); fitCode(); pick.selectedIndex = -1; endIntro(); $("callout").hidden = true; return; } catch {}
   }
   const ex = EXAMPLES.find((x) => x.id === h) || EXAMPLES[0];
   loadExample(ex);
   if (ex !== EXAMPLES[0]) endIntro(); // the tour is about the first example; a link to another one skips it
 }
-code.addEventListener("input", () => { syncKnobs(); paintCode(); followCode(); changed(); });
+code.addEventListener("input", () => { syncKnobs(); paintCode(); followCode(); fitCode(); changed(); });
 code.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runProgram(); }
   else if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); code.setRangeText("  ", code.selectionStart, code.selectionEnd, "end"); }
