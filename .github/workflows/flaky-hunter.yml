@@ -11,6 +11,12 @@ on:
 
 permissions: {}
 
+
+# One run at a time: a manual run waits for the nightly one, so both can't file the same test.
+concurrency:
+  group: flaky-hunter
+  cancel-in-progress: false
+
 jobs:
   hunt:
     if: github.repository_owner == 'connabyss' && vars.FLAKY_HUNTER_OFF != 'true'

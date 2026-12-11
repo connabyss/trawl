@@ -110,6 +110,14 @@ def test_a_marker_pasted_by_someone_else_is_not_our_issue(monkeypatch):
     assert fh.report("x/y", FOUND, "", dry=False) == [(ID, "new", 99)]
 
 
+def test_an_issue_whose_label_was_removed_still_counts(monkeypatch):
+    paths = []
+    fake_github(monkeypatch, [bot_issue(ID)])
+    monkeypatch.setattr(fh, "pages", lambda path: paths.append(path) or [bot_issue(ID)])
+    assert fh.report("x/y", FOUND, "", dry=False) == [(ID, "update", 5)]
+    assert "labels=" not in paths[0]
+
+
 def test_at_most_three_new_issues_a_night(monkeypatch):
     fake_github(monkeypatch)
     many = [(f"tests.t::test_{i}", 1, 1, "ok", "bad") for i in range(5)]

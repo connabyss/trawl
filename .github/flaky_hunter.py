@@ -159,7 +159,7 @@ def ours(repo):
     """{test id: issue number} for the open issues this robot filed. Only issues the workflow itself opened count,
     so nobody can steer the logs into their own issue by pasting the marker."""
     found = {}
-    for issue in pages(f"repos/{repo}/issues?state=open&labels={LABEL}"):
+    for issue in pages(f"repos/{repo}/issues?state=open"):
         if "pull_request" in issue or (issue.get("user") or {}).get("login") != BOT:
             continue
         m = re.search(r"<!-- flaky-hunter:(.+?) -->", issue.get("body") or "")
