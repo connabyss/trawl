@@ -100,8 +100,14 @@ class Sea:
                     st[-1] = int(st[-1] < b)
                 elif t == "dig" and st:
                     st[-1] = self.bed.get(st[-1], 0)
-                else:
+                elif trace is None:
                     self.word(node)
+                else:
+                    try:
+                        self.word(node)
+                    except Sink:
+                        trace.step(node, st)  # the word that sank this world is the one worth seeing
+                        raise
                 if trace is not None:
                     trace.step(node, st)
             elif k is Loop:
@@ -465,8 +471,9 @@ def sweep_shape_error(name, n, got):
 
 class Trace:
     """`trawl run --trace`: after each word, one line on stderr with where the word is, the word, and the stack,
-    the way `.s` shows it. A word from a library says which file it's in. After `limit` lines it says so once and
-    goes quiet, so a long loop can't flood the terminal; the program itself keeps running."""
+    the way `.s` shows it. A word from a library says which file it's in, and invisible characters in a name are
+    written as \\xNN, as errors show them. After `limit` lines it says so once and goes quiet, so a long loop can't
+    flood the terminal; the program itself keeps running."""
 
     def __init__(self, err, limit=10_000, main=None, flush=None):
         self.err, self.limit, self.main, self.flush, self.lines = err, limit, main, flush, 0
@@ -479,9 +486,12 @@ class Trace:
             self.flush()  # what the program printed so far comes first, even when both go to one terminal
         tok = node.tok
         at = str(tok.line) if tok.file == self.main else f"{os.path.basename(tok.file)}:{tok.line}"
-        self.err.write(f"{at} {tok.text} <{' '.join(map(str, stack))}>\n")
-        if self.lines == self.limit:
-            self.err.write(f"~ trace stopped after {self.limit:,} lines (--trace-limit N shows more)\n")
+        try:
+            self.err.write(f"{at} {shown(tok.text)} <{' '.join(map(str, stack))}>\n")
+            if self.lines == self.limit:
+                self.err.write(f"~ trace stopped after {self.limit:,} lines (--trace-limit N shows more)\n")
+        except OSError:  # nobody reads the trace any more (stderr closed): stop tracing, keep running
+            self.lines = self.limit
 
 
 def uses_worlds(prog):

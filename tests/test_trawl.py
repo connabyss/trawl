@@ -1741,3 +1741,26 @@ def test_trace_limit_stops_the_trace_not_the_program(tmp_path):
                                      "~ trace stopped after 3 lines (--trace-limit N shows more)"]
     bad = trawl_cli("run", str(prog), "--trace", "--trace-limit", "0")
     assert bad.returncode != 0 and "~ --trace-limit needs a number of lines above 0, not 0" in bad.stderr
+
+
+def test_trace_shows_the_want_that_sank_a_world(tmp_path):
+    prog = tmp_path / "worlds.trawl"
+    prog.write_text("1 3 wave dup 2 = want .\n", encoding="utf-8")
+    plain = trawl_cli("run", str(prog))
+    r = trawl_cli("run", str(prog), "--trace")
+    assert r.returncode == 0 and r.stdout == plain.stdout, r.stderr
+    wants = [line for line in r.stderr.splitlines() if " want " in line]
+    assert len(wants) == 2  # the world that sank (1) and the one that lived (2)
+
+
+def test_trace_keeps_running_when_stderr_is_closed(tmp_path):
+    import io
+    from trawl.interp import Trace
+
+    class Closed(io.StringIO):
+        def write(self, s):
+            raise BrokenPipeError
+
+    prog = parse("1 2 + 3 * .\n")
+    out, _ = run(prog, trace=Trace(Closed(), limit=100))
+    assert out == "9 "
