@@ -1,0 +1,195 @@
+name: Fresh Catch
+
+# Every night: download that day's copy of the whole OEIS (oeis.org/stripped.gz, one download, nothing else; the
+# OEIS asks robots not to use /search), have Trawl make up small programs, and keep the 3 best sequences that the
+# OEIS has never seen (.github/fresh_catch.py). They go on the `fresh-catch` branch, never main, with their Trawl
+# programs as answer keys, and the best one gets an "out-fish the robot" challenge issue (3 open at most).
+# When someone comments a Trawl program on a challenge, a judge with no write access runs it; a second job posts the
+# verdict and puts a new record on the Trophy Wall. Plain Python and Trawl, no AI. Nothing is ever sent to the OEIS.
+# On a pull request that changes the script or this file: a real night from scratch in a read-only job (preview).
+on:
+  schedule:
+    - cron: '23 10 * * *'   # every day at 10:23 UTC: 5:23 AM Eastern in winter, 6:23 AM in summer
+  workflow_dispatch:
+  issue_comment:
+    types: [created]
+  pull_request:
+    paths:
+      - .github/fresh_catch.py
+      - .github/workflows/fresh-catch.yml
+      - trawl/interp.py
+
+permissions: {}
+
+concurrency:
+  group: fresh-catch-${{ github.event_name == 'pull_request' && github.ref || github.event_name == 'issue_comment' && format('comment-{0}', github.event.comment.id) || 'live' }}
+  cancel-in-progress: false
+
+jobs:
+  catch:
+    if: github.repository == 'connabyss/trawl' && github.event_name != 'issue_comment' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write  # one commit a night to the `fresh-catch` branch, never to main
+      issues: write    # the night's challenge issue
+    concurrency:
+      group: fresh-catch-night
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Download today's OEIS (one file)
+        run: |
+          curl -fsSL --retry 4 --retry-delay 30 -A "trawl-fresh-catch (+https://github.com/connabyss/trawl)" \
+            -o "$RUNNER_TEMP/stripped.gz" https://oeis.org/stripped.gz
+          ls -l "$RUNNER_TEMP/stripped.gz"
+      - name: Catch tonight's sequences and add them to the fresh-catch branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # a winner can land on the branch while this runs; then the push is refused, so start again from the
+          # new tip (the night is the same for the same date and OEIS file, so the catches come out the same)
+          for try in 1 2 3 4; do
+            rm -rf "$RUNNER_TEMP/c" && mkdir -p "$RUNNER_TEMP/c" && cd "$RUNNER_TEMP/c"
+            git init -q
+            if git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch; then git checkout -q FETCH_HEAD; else git checkout -q --orphan fresh-catch; fi
+            cd "$GITHUB_WORKSPACE"
+            python .github/fresh_catch.py catch --oeis "$RUNNER_TEMP/stripped.gz" --out "$RUNNER_TEMP/c"
+            cd "$RUNNER_TEMP/c"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+            git commit -q -m "fresh catch: $(date -u +%F)"
+            if git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/fresh-catch; then exit 0; fi
+            echo "the branch moved, trying again ($try)"; sleep $((try * 5))
+          done
+          exit 1
+      - name: Open the challenge issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: python .github/fresh_catch.py challenge --out "$RUNNER_TEMP/c" --repo "$REPO"
+
+  # Pull requests: the same night from an empty folder, so the changed code really runs. Read-only: it can't push.
+  preview:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Download today's OEIS (one file)
+        run: |
+          curl -fsSL --retry 4 --retry-delay 30 -A "trawl-fresh-catch (+https://github.com/connabyss/trawl)" \
+            -o "$RUNNER_TEMP/stripped.gz" https://oeis.org/stripped.gz
+          ls -l "$RUNNER_TEMP/stripped.gz"
+      - name: Catch a night from scratch
+        run: python .github/fresh_catch.py catch --oeis "$RUNNER_TEMP/stripped.gz" --out "$RUNNER_TEMP/c"
+      - name: Show the page and the challenge it would open
+        run: |
+          cat "$RUNNER_TEMP/c/README.md"
+          echo "----- the challenge issue it would open -----"
+          python -c "import sys; sys.path.insert(0,'.github'); import fresh_catch as f; print(f.challenge_text(f.load(sys.argv[1])[0]))" "$RUNNER_TEMP/c/catches.jsonl"
+
+  # Runs a stranger's program, so it gets no token and no write access at all. Its only output is the verdict.
+  judge:
+    if: >-
+      github.repository == 'connabyss/trawl' && github.event_name == 'issue_comment' &&
+      !github.event.issue.pull_request && contains(github.event.issue.labels.*.name, 'fresh-catch') &&
+      contains(github.event.comment.body, '```')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Get the catches and the wall
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/c" && cd "$RUNNER_TEMP/c"
+          git init -q && git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch && git checkout -q FETCH_HEAD
+      - name: Run the program and judge it
+        run: |
+          mkdir -p verdict
+          timeout 180 python .github/fresh_catch.py judge --event "$GITHUB_EVENT_PATH" --out "$RUNNER_TEMP/c" --verdict verdict/verdict.json \
+            || echo '{"skip": false, "ok": false, "record": false, "text": "Not this time: the program ran out of time or memory before the judge could finish. It has to print the first 30 terms and stop."}' > verdict/verdict.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: verdict
+          path: verdict/verdict.json
+
+  # Never runs the player's program: it only reads the judge's verdict, posts it and records a win.
+  post:
+    needs: judge
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write  # wall.json and the page on the `fresh-catch` branch
+      issues: write    # the reply to the player
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: '3.13'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          name: verdict
+          path: verdict
+      - name: Record a new best on the Trophy Wall
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          # no queue to wait in (a waiting job can be dropped): if another winner or the night's catch pushes first,
+          # the push is refused, so fetch the new tip and decide again. A beaten record gets an honest reply instead.
+          for try in 1 2 3 4 5; do
+            rm -rf "$RUNNER_TEMP/c" && mkdir -p "$RUNNER_TEMP/c" && cd "$RUNNER_TEMP/c"
+            git init -q && git fetch -q --depth 1 "https://github.com/${REPO}.git" fresh-catch && git checkout -q FETCH_HEAD
+            cd "$GITHUB_WORKSPACE"
+            python .github/fresh_catch.py record --out "$RUNNER_TEMP/c" --verdict verdict/verdict.json
+            cd "$RUNNER_TEMP/c"
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add -A
+            if git diff --cached --quiet; then exit 0; fi
+            git commit -q -m "fresh catch: new record"
+            if git push -q "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" HEAD:refs/heads/fresh-catch; then exit 0; fi
+            echo "the branch moved, trying again ($try)"; sleep $((try * 3))
+          done
+          exit 1
+      - name: Answer the player
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ISSUE: ${{ github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          python - <<'PY' > reply.json
+          import json
+          v = json.load(open("verdict/verdict.json", encoding="utf-8"))
+          print(json.dumps({"body": v.get("text", "")} if not v.get("skip") else {}))
+          PY
+          if grep -q '"body"' reply.json; then gh api "repos/${REPO}/issues/${ISSUE}/comments" --input reply.json > /dev/null; fi
