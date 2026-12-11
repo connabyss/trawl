@@ -1,7 +1,21 @@
-# Powers of 2 with no 0 among their digits. They get rare fast. Is there a last one?
-# zerofree ( x -- flag ): peel off digits from the bottom until a 0 shows up
-: zerofree 1 swap [ dup 10 % 0 = if swap drop 0 swap 0 * else 10 / then ] drop ;
+# Powers of 2 with no 0 in their
+# digits. They get rare fast. Is there
+# a last one?
+
+# zerofree ( x -- flag ): peel digits
+# off the bottom until a 0 shows up
+: zerofree
+  1 swap [
+    dup 10 % 0 = if swap drop 0 swap 0 * else 10 / then
+  ] drop ;
+
+# try 2^1, 2^2, 2^3 and so on
 1 1 [ drop
-  dup 2 swap power dup zerofree if . ." is 2^" dup . ." and has no 0" 10 emit else drop then
-  1 + dup 300 < ] drop
+  dup 2 swap power dup zerofree if
+    . ." is 2^" dup . ." and has no 0" 10 emit
+  else drop then
+  # stop below 2^300
+  1 + dup 300 <
+] drop
+
 ." Checked every power of 2 below 2^" . ." and the last one known with no 0 is still 2^86. Nobody has proved there are no more."

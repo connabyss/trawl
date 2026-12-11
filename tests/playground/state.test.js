@@ -75,6 +75,46 @@ async function consistent(p, id, label, fingerprint) {
   expect(p.errors.length === 0, `${label}: page errors ${p.errors.join("; ")}`);
 }
 
+// What a first-time user hit (issue 151): the card on top describing code that isn't there anymore, a plain
+// calculation counted as a catch with its number shown twice, and +/- buttons stuck on steps of 1000.
+async function reportFixes(browser) {
+  const p = await open(browser);
+  await introOver(p); await idle(p);
+  const type = (src) => p.$eval("#code", (t, src) => { t.value = src; t.dispatchEvent(new Event("input")); }, src);
+  const title = () => p.$eval("#about-title", (e) => e.textContent);
+  expect(await p.isVisible(".what-is"), "first screen: says what Trawl is");
+  expect(await p.$eval("#count-label", (e) => e.textContent) === "catches", "a hunt's cards are catches");
+
+  // the card on top follows the code
+  await type("2 3 * 5 + .");
+  expect(await title() === "Your own program", `own code: the card says "${await title()}", not Collatz records`);
+  expect(!(await p.isVisible("#about-try")), "own code: no Try line for an example that isn't there");
+  // a plain calculation is an answer, and its number shows once
+  await p.click("#run"); await idle(p);
+  const card = await p.$eval("#catches .catch", (li) => ({ num: li.querySelector(".num").title, text: li.querySelector(".say").textContent }));
+  expect(card.num === "11" && card.text === "", `plain calculation: 11 shown once (${JSON.stringify(card)})`);
+  expect(await p.$eval("#count-label", (e) => e.textContent) === "answer", "plain calculation: counted as an answer, not a catch");
+  expect(await p.$eval("#catches-head", (e) => e.textContent) === "Answers", "plain calculation: the panel says Answers");
+  // back to the example: its card again, and a knob number alone doesn't make it "your own program"
+  await pick(p, "collatz"); await idle(p);
+  expect(await title() === "Collatz records", "back to the example: its card is back");
+  expect(await p.$eval("#count-label", (e) => e.textContent) === "catches", "back to the example: catches again");
+
+  // +/- move from the number in the code by a step that fits it
+  const at = () => p.$eval("#code", (t) => +t.value.match(/dup (\d+) </)[1]);
+  const more = () => p.click("#knobs .knob button[aria-label=more]"), less = () => p.click("#knobs .knob button[aria-label=less]");
+  await type((await p.$eval("#code", (t) => t.value)).replace("dup 20000 <", "dup 101 <"));
+  expect(await title() === "Collatz records", "a knob number typed by hand keeps the example's card");
+  await more(); expect(await at() === 110, `+ from 101 goes to 110 (got ${await at()})`);
+  for (let i = 0; i < 4; i++) await more();
+  expect(await at() === 150, `+ four more times reaches 150 (got ${await at()})`);
+  await type((await p.$eval("#code", (t) => t.value)).replace(/dup \d+ </, "dup 1000 <"));
+  await less(); expect(await at() === 900, `- from 1000 goes to 900 (got ${await at()})`);
+  await type((await p.$eval("#code", (t) => t.value)).replace(/dup \d+ </, "dup 20000 <"));
+  await more(); expect(await at() === 21000, `+ from 20,000 goes to 21,000 (got ${await at()})`);
+  expect(p.errors.length === 0, `issue 151 checks: page errors ${p.errors.join("; ")}`);
+}
+
 (async () => {
   const browser = await chromium.launch();
   const p = await open(browser);
@@ -149,8 +189,8 @@ async function consistent(p, id, label, fingerprint) {
   const shared = await p.evaluate(() => location.href);
   const q = await open(browser, "#" + shared.split("#")[1]);
   await idle(q);
-  const sharedSays = await says(q);
-  expect(JSON.stringify(sharedSays) === JSON.stringify(["7", "8"]), `shared link: runs the shared code (${JSON.stringify(sharedSays)})`);
+  const sharedNums = await q.$$eval("#catches .catch:not(.find) .num", (els) => els.map((e) => e.title).reverse());
+  expect(JSON.stringify(sharedNums) === JSON.stringify(["7", "8"]), `shared link: runs the shared code (${JSON.stringify(sharedNums)})`);
   expect(await q.$eval("#about", (a) => a.hidden), "shared link: no example's about box");
   expect((await q.$$("#knobs .knob")).length === 0, "shared link: no example's sliders");
   await pick(q, "pearls"); await idle(q);
@@ -229,6 +269,8 @@ async function consistent(p, id, label, fingerprint) {
   expect((await c.evaluate(() => location.hash.length)) > 170000, "a 130,000-byte program gets a share link");
   // the Sound button says what it is set to, before and after a run
   expect(/^Sound (on|off)$/.test(await c.$eval("#sound", (b) => b.textContent)), "Sound button says on or off");
+
+  await reportFixes(browser);
 
   await browser.close();
   if (failures) { console.log(`${failures} of ${checks} checks failed`); process.exit(1); }

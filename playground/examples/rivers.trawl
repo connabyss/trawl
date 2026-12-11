@@ -1,5 +1,17 @@
-# A digit river: from x, flow to x + (digit sum of x)^2. Follow the river that starts at 1.
+# A digit river: from x, flow to
+# x + (digit sum of x)^2. Follow the
+# river that starts at 1.
+
+# flow: the next stop on the river
 : flow dup 10 digsum dup * + ;
+
+# the stack holds: where the river is,
+# which stop this is, and a 1 that
+# keeps the loop going
 1 1 1 [ drop
   over . ." is stop " dup . ." on the river" 10 emit
-  swap flow swap 1 + dup 16 < ] drop drop drop
+  # move down the river
+  swap flow swap
+  # stop after 15 stops
+  1 + dup 16 <
+] drop drop drop
