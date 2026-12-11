@@ -136,6 +136,16 @@ def check_steps(n):
         raise TrawlError(f"--max-steps needs a number of steps above 0, not {n}")
 
 
+def make_trace(args):
+    """The --trace lines go to stderr, so the program's own output on stdout stays exactly the same."""
+    if not args.trace:
+        return None
+    if args.trace_limit < 1:
+        raise TrawlError(f"--trace-limit needs a number of lines above 0, not {args.trace_limit}")
+    from .interp import Trace
+    return Trace(sys.stderr, args.trace_limit, main=args.file, flush=lambda: sys.stdout.flush())
+
+
 def exe_name(path):
     base = os.path.splitext(path)[0]
     return base + (".exe" if os.name == "nt" else "")
@@ -145,6 +155,8 @@ def cmd_run(args):
     from .interp import run
     from .progress import Ticker
     check_steps(args.max_steps)
+    trace = make_trace(args)
+    quiet = False if trace else None  # the progress line shares stderr with the trace, so it stays off
     check_output(args.receipt, program_paths(args.file), "--receipt")
     check_receipt(args.receipt)
     if hasattr(sys.stdout, "reconfigure"):
@@ -154,10 +166,10 @@ def cmd_run(args):
         prog, files, main = program_files(args.file)
         real, t0 = sys.stdout, time.time()
         tee = Tee(real)
-        with Ticker(out=tee) as ticker:
+        with Ticker(out=tee, enabled=quiet) as ticker:
             sys.stdout = ticker if ticker.enabled else tee
             try:
-                _run_and_print(run, prog, args)
+                _run_and_print(run, prog, args, trace)
             finally:
                 sys.stdout = real
         write_receipt(args.receipt, files=files, main=main, engine="run", output=tee.data(), seconds=time.time() - t0)
@@ -165,17 +177,17 @@ def cmd_run(args):
         print(f"~ receipt written to {args.receipt}", file=sys.stderr)
         return
     prog, real = load(args.file), sys.stdout
-    with Ticker() as ticker:
+    with Ticker(enabled=quiet) as ticker:
         sys.stdout = ticker if ticker.enabled else real
         try:
-            _run_and_print(run, prog, args)
+            _run_and_print(run, prog, args, trace)
         finally:
             sys.stdout = real
     ticker.done()
 
 
-def _run_and_print(run, prog, args):
-    out, sunk = run(prog, max_steps=args.max_steps, stream=None if sunk_mode(prog) else sys.stdout)
+def _run_and_print(run, prog, args, trace=None):
+    out, sunk = run(prog, max_steps=args.max_steps, stream=None if sunk_mode(prog) else sys.stdout, trace=trace)
     if sunk is None:
         sys.stdout.write(out + "\n")
     else:
@@ -314,6 +326,10 @@ def make_parser():
     r.add_argument("--max-steps", type=int, default=50_000_000, metavar="N",
                    help="give up after N steps (default: 50 million)")
     r.add_argument("--receipt", metavar="FILE", help="write a receipt of this run (check it with trawl verify)")
+    r.add_argument("--trace", action="store_true",
+                   help="after each word, show its line, the word and the stack on stderr")
+    r.add_argument("--trace-limit", type=int, default=10_000, metavar="N",
+                   help="with --trace: stop tracing after N lines (default: 10000)")
     r.set_defaults(fn=cmd_run)
     f = sub.add_parser("fast", help="build natively and run")
     f.add_argument("file", help="the program to build and run")
