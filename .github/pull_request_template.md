@@ -1,20 +1,17 @@
-<!-- Thanks for the PR! Check what applies, or write n/a on a line that doesn't. -->
+<!-- Thanks for the pull request! Fill in the two parts below. If something's missing, a robot leaves one
+     friendly note. It never blocks anything. -->
 
-## What this changes
+## What changed and why
 
-<!-- One or two sentences. Link the issue it fixes. -->
 
-## How it was checked
 
-<!-- The commands you ran and what they printed. -->
+## How you checked it
 
-## Checklist
+<!-- The command you ran and what it printed, or a screenshot for something you can see. -->
 
-- [ ] The title is a short Conventional Commit, for example `fix(cgen): match the interpreter on negative modulo`.
-- [ ] A fix has a test that fails when the change is taken out.
-- [ ] `python -m pytest --all` passes.
-- [ ] A new or changed word works the same in `trawl run` and `trawl fast`, and the spec says so.
-- [ ] No `.out` file in `tests/programs/` was edited to make a test pass.
-- [ ] Changed the interpreter, a library or an example: I ran `python playground/build.py` and committed `playground/index.html`.
 
-Nice to have: an `Assisted-by: <tool>` line if an AI helped.
+
+Fixes #
+
+- [ ] The title is a short [Conventional Commit](https://www.conventionalcommits.org/), like `fix: handle an empty file`.
+- [ ] A fix has a test that fails without it (docs and looks can skip this).

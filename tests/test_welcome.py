@@ -20,6 +20,9 @@ case "$args" in
   *"pulls?state=all"*) printf '%s' "$FAKE_PULLS" ;;
   *"/files"*) echo "README.md" ;;
   *"/comments -f body="*) printf '%s\n===\n' "$args" >> "$FAKE_LOG" ;;
+  *"-X PATCH"*) printf '%s\n===\n' "$args" >> "$FAKE_LOG" ;;
+  *"issues/3/comments?per_page"*".id"*) echo 4242 ;;
+  *"issues/3/comments?per_page"*) echo 'Hi @cy <!-- welcome:first-pr -->' ;;
   *"comments?per_page"*) echo "" ;;
   *"search/issues"*) echo 0 ;;
 esac
@@ -96,6 +99,16 @@ if __name__ == "__main__":
     test_only_fresh_merges_are_thanked()
     test_the_thank_you_quotes_their_first_real_sentence()
     print("welcome check: ok")
+
+
+def test_a_merge_turns_the_first_pr_hello_into_the_thank_you():
+    # fluff audit 12-11: a stranger's first pull request ends with one robot comment, not a hello plus a thank-you
+    if sys.platform == "win32" or not shutil.which("bash"):
+        return  # the workflow step is bash
+    posts = run_sweep("3\tcy\tUser\tclosed\t2026-12-02T01:00:00Z\t2026-11-01T00:00:00Z\tfix: a thing\t\n")
+    assert len(posts) == 1 and "-X PATCH" in posts[0] and "issues/comments/4242" in posts[0], posts
+    assert "Thanks @cy." in posts[0] and "<!-- welcome:merged -->" in posts[0]
+    assert "<!-- welcome:first-pr -->" in posts[0] and "<!-- welcome:asked-door -->" in posts[0]  # marks kept
 
 
 def test_a_coderabbit_review_skips_the_first_pr_hello():

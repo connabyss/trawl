@@ -243,4 +243,9 @@ and the issues marked **good first issue**.
 
 MIT. See [LICENSE](https://github.com/connabyss/trawl/blob/main/LICENSE).
 
+Also by me:
+
+- [Bite](https://github.com/connabyss/bite), a tool that checks whether the "fixed" in your recent commits is actually true.
+- [Past Forever](https://github.com/connabyss/past-forever), a language that runs infinite loops to the end in 10-adic arithmetic and proves each answer it prints.
+
 <sub>Read this in: [Tiếng Việt](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.vi.md) · [Español](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.es.md) · [简体中文](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.zh-CN.md) · [日本語](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.ja.md) · [Português (Brasil)](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.pt-BR.md) · [한국어](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.ko.md)</sub>
