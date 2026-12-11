@@ -47,7 +47,8 @@ def thank(prs):
 
 def test_a_starter_an_open_pull_request_already_fixes_is_not_offered():
     if sys.platform == "win32" or not shutil.which("bash"):
-        return  # the workflow step is bash
+        import pytest
+        pytest.skip("the workflow step is bash")  # reported as skipped, never as a pass
     out = thank("docs: Indonesian README Fixes #415\n")
     assert "x/415" not in out and "[Tidy the README badges](https://x/31) is open" in out, out
     out = thank("something Fixes #4150\n")  # #4150 is not #415: only the whole number counts
