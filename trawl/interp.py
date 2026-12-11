@@ -7,6 +7,7 @@
 The native compiler (trawl/cgen.py) must print exactly what this prints; the test
 suite checks that on every program in examples/ and tests/programs/.
 """
+import os
 import sys
 
 if hasattr(sys, "set_int_max_str_digits"):
@@ -26,9 +27,9 @@ class Sink(Exception):
 
 
 class Sea:
-    def __init__(self, tape=None, sunk=0, max_steps=50_000_000, stream=None):
+    def __init__(self, tape=None, sunk=0, max_steps=50_000_000, stream=None, trace=None):
         self.stack, self.words, self.out, self.bed = [], {}, [], {}
-        self.steps, self.max_steps, self.stream = 0, max_steps, stream
+        self.steps, self.max_steps, self.stream, self.trace = 0, max_steps, stream, trace
         self.tape, self.pos, self.sunk = ([] if tape is None else tape), 0, sunk
         self.pearls, self.echoes, self.echo_n = {}, {}, 0
         self.defined = 0  # definitions run so far: a redefinition changes what a word means
@@ -73,7 +74,7 @@ class Sea:
         return "".join(self.out)
 
     def exec(self, body):
-        st = self.stack
+        st, trace = self.stack, self.trace
         for node in body:
             self.steps += 1
             if self.steps > self.max_steps:
@@ -81,6 +82,8 @@ class Sea:
             k = type(node)
             if k is Num:
                 st.append(node.value)
+                if trace is not None:
+                    trace.step(node, st)
             elif k is Word:
                 # Common built-ins can operate directly on the stack. Let word()
                 # handle underflow so errors stay identical to the general path.
@@ -99,6 +102,8 @@ class Sea:
                     st[-1] = self.bed.get(st[-1], 0)
                 else:
                     self.word(node)
+                if trace is not None:
+                    trace.step(node, st)
             elif k is Loop:
                 self.loop(node)
             elif k is If:
@@ -458,6 +463,27 @@ def sweep_shape_error(name, n, got):
             f"but at n = {n} it left {got} number{'s' if got != 1 else ''} in its place")
 
 
+class Trace:
+    """`trawl run --trace`: after each word, one line on stderr with where the word is, the word, and the stack,
+    the way `.s` shows it. A word from a library says which file it's in. After `limit` lines it says so once and
+    goes quiet, so a long loop can't flood the terminal; the program itself keeps running."""
+
+    def __init__(self, err, limit=10_000, main=None, flush=None):
+        self.err, self.limit, self.main, self.flush, self.lines = err, limit, main, flush, 0
+
+    def step(self, node, stack):
+        if self.lines >= self.limit:
+            return
+        self.lines += 1
+        if self.flush is not None:
+            self.flush()  # what the program printed so far comes first, even when both go to one terminal
+        tok = node.tok
+        at = str(tok.line) if tok.file == self.main else f"{os.path.basename(tok.file)}:{tok.line}"
+        self.err.write(f"{at} {tok.text} <{' '.join(map(str, stack))}>\n")
+        if self.lines == self.limit:
+            self.err.write(f"~ trace stopped after {self.limit:,} lines (--trace-limit N shows more)\n")
+
+
 def uses_worlds(prog):
     def walk(body):
         for n in body:
@@ -538,19 +564,19 @@ def _too_deep(fn):
         raise TrawlError(NO_MEMORY) from None
 
 
-def run(prog, max_steps=50_000_000, max_worlds=2_000_000, stream=None, plan=None):
+def run(prog, max_steps=50_000_000, max_worlds=2_000_000, stream=None, plan=None, trace=None):
     """Run a parsed program. Returns (printed text, worlds sunk or None)."""
-    return _deep(lambda: _too_deep(lambda: _run(prog, max_steps, max_worlds, stream, plan)))
+    return _deep(lambda: _too_deep(lambda: _run(prog, max_steps, max_worlds, stream, plan, trace)))
 
 
-def _run(prog, max_steps, max_worlds, stream, plan):
+def _run(prog, max_steps, max_worlds, stream, plan, trace=None):
     if not uses_worlds(prog):
-        sea = Sea(max_steps=max_steps, stream=stream)
+        sea = Sea(max_steps=max_steps, stream=stream, trace=trace)
         sea.plan = plan
         return sea.run(prog), None
     tape, kept, sunk, best = [], [], 0, None
     while True:
-        w = Sea(tape, sunk, max_steps=max_steps)
+        w = Sea(tape, sunk, max_steps=max_steps, trace=trace)
         try:
             w.run(prog)
             return "".join(kept) + "".join(w.out), sunk
