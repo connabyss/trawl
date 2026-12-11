@@ -6,7 +6,7 @@ whole number of any size. Loops prove when they are stuck, one word detects when
 repeats, and searches can guess and rewind. A native compiler (through C) makes the long
 searches fast.
 
-<p align="center"><img src="https://raw.githubusercontent.com/connabyss/trawl/main/media/search.svg" width="760" alt="Animated, in real time: trawl fast prints the terms of OEIS A343507, from Erdős problem 727, one at a time, and reaches the eighth, 159329607, in about 10 seconds. a(10) to a(12) were found in November 2026 and are now in the OEIS."></p>
+<p align="center"><picture><source media="(max-width: 700px)" srcset="https://raw.githubusercontent.com/connabyss/trawl/main/media/search-phone.svg"><img src="https://raw.githubusercontent.com/connabyss/trawl/main/media/search.svg" width="760" alt="Animated, in real time: trawl fast prints the terms of OEIS A343507, from Erdős problem 727, one at a time, and reaches the eighth, 159329607, in about 10 seconds. a(10) to a(12) were found in November 2026 and are now in the OEIS."></picture></p>
 
 [![Tests](https://img.shields.io/github/actions/workflow/status/connabyss/trawl/test.yml?branch=main&label=tests&labelColor=0c2c1f)](https://github.com/connabyss/trawl/actions/workflows/test.yml)
 [![PyPI](https://img.shields.io/pypi/v/trawl-lang?label=pypi&labelColor=0c2c1f)](https://pypi.org/project/trawl-lang/)
