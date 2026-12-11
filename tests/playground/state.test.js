@@ -95,8 +95,14 @@ async function reportFixes(browser) {
   expect(card.num === "11" && card.text === "", `plain calculation: 11 shown once (${JSON.stringify(card)})`);
   expect(await p.$eval("#count-label", (e) => e.textContent) === "answer", "plain calculation: counted as an answer, not a catch");
   expect(await p.$eval("#catches-head", (e) => e.textContent) === "Answers", "plain calculation: the panel says Answers");
-  // back to the example: its card again, and a knob number alone doesn't make it "your own program"
-  await pick(p, "collatz"); await idle(p);
+  // a huge bare answer is shortened, and a tap on it shows it all
+  await type("2 300 power ."); await p.click("#run"); await idle(p);
+  const huge = await p.$("#catches .catch .num.tap");
+  expect(!!huge, "huge bare answer: its number can be tapped");
+  if (huge) { await p.waitForTimeout(700); await huge.click(); expect((await huge.textContent()).length > 80, "huge bare answer: a tap shows every digit"); }
+  // the example is still picked, so the picker can't bring it back: the card's button does
+  expect(await p.isVisible("#back"), "own code: a button puts the example back");
+  await p.click("#back"); await idle(p);
   expect(await title() === "Collatz records", "back to the example: its card is back");
   expect(await p.$eval("#count-label", (e) => e.textContent) === "catches", "back to the example: catches again");
 
@@ -112,6 +118,8 @@ async function reportFixes(browser) {
   await less(); expect(await at() === 900, `- from 1000 goes to 900 (got ${await at()})`);
   await type((await p.$eval("#code", (t) => t.value)).replace(/dup \d+ </, "dup 20000 <"));
   await more(); expect(await at() === 21000, `+ from 20,000 goes to 21,000 (got ${await at()})`);
+  await type((await p.$eval("#code", (t) => t.value)).replace(/dup \d+ </, "dup 1" + "0".repeat(309) + " <"));
+  await less(); expect(await at() === 100000, `- from a number too big for a float goes back into range (got ${await at()})`);
   expect(p.errors.length === 0, `issue 151 checks: page errors ${p.errors.join("; ")}`);
 }
 

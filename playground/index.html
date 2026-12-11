@@ -90,6 +90,11 @@ button:disabled { opacity: .6; cursor: default; }
 .about p.try[hidden] { display: none; }
 .about.mine { border-left-color: var(--warm); }
 .about.mine h2 { color: var(--warm); }
+.about p.back { margin-top: 8px; }
+.about p.back[hidden] { display: none; }
+.about p.back button { min-height: 36px; padding: 5px 12px; font-size: 13px; }
+.catch .num.tap { cursor: pointer; border-bottom: 1px dotted currentColor; }
+.catch .num.open { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
 
 .deck { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .deck > .about { grid-column: 1 / -1; margin-top: 0; max-width: 860px; }
@@ -205,7 +210,7 @@ footer code { font-family: var(--mono); color: var(--muted); }
   </section>
 
   <main class="deck">
-    <div class="about" id="about"><h2 id="about-title"></h2><p id="about-text"></p><p class="try" id="about-try"></p></div>
+    <div class="about" id="about"><h2 id="about-title"></h2><p id="about-text"></p><p class="try" id="about-try"></p><p class="back" id="about-back" hidden><button id="back" type="button"></button></p></div>
     <section class="panel code-panel" id="code-panel" aria-label="Program">
       <div class="panel-head"><b>The program</b><span class="keys hide-sm"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> runs or stops it</span></div>
       <div class="editor"><pre class="hl" id="hl" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Trawl program"></textarea></div>
@@ -587,6 +592,13 @@ function addCatch(line, label) {
   // a line that is only the number would show it twice: the card shows it once
   const say = document.createElement("span"); say.className = "say";
   if (line.trim() !== n) fillSay(say, line.trim()); else li.classList.add("bare");
+  if (line.trim() === n && shorten(n) !== n) { // and a tap shows it in full, if the card had to shorten it
+    num.classList.add("tap"); num.tabIndex = 0; num.setAttribute("role", "button");
+    num.setAttribute("aria-label", n.replace("-", "").length + "-digit number, tap to see it in full");
+    const flip = () => { const open = num.classList.toggle("open"); num.textContent = open ? n : shorten(n); };
+    num.addEventListener("click", flip);
+    num.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+  }
   if (label) { const b = document.createElement("b"); b.textContent = label; say.prepend(b); }
   li.append(num, say);
   list.prepend(li);
@@ -800,7 +812,7 @@ let shownEx = null;
 function showAbout(ex) {
   shownEx = ex || null;
   $("about").hidden = !ex;
-  $("about").classList.remove("mine"); $("about-try").hidden = false;
+  $("about").classList.remove("mine"); $("about-try").hidden = false; $("about-back").hidden = true;
   if (!ex) return;
   $("about-title").textContent = ex.title;
   $("about-text").textContent = ex.about;
@@ -823,8 +835,9 @@ function followCode() {
   if (mine === $("about").classList.contains("mine")) return;
   $("about").classList.toggle("mine", mine);
   $("about-title").textContent = mine ? "Your own program" : shownEx.title;
-  $("about-text").textContent = mine ? `You changed the code, so this is your own hunt now. To get "${shownEx.title}" back, pick it above.` : shownEx.about;
-  $("about-try").hidden = mine;
+  $("about-text").textContent = mine ? `You changed the code, so this is your own hunt now. It started as "${shownEx.title}".` : shownEx.about;
+  $("about-try").hidden = mine; $("about-back").hidden = !mine;
+  $("back").textContent = `Put "${shownEx.title}" back`;
 }
 /* knobs: the numbers worth changing, as big controls. Changing one rewrites the program and hunts again. */
 let knobs = [];
@@ -855,6 +868,7 @@ function renderKnobs(ex) {
     // that fits its size: 101 goes to 110, 150, 200; 20,000 goes to 21,000
     const nudge = (dir) => {
       const m = code.value.match(re), cur = m ? Number(m[1]) : +range.value, s = niceStep(cur);
+      if (!Number.isFinite(cur)) return set(cur < 0 ? lo : hi, true); // too big for a float: back into range
       set(dir > 0 ? (Math.floor(cur / s) + 1) * s : (Math.ceil(cur / s) - 1) * s, true);
     };
     less.addEventListener("click", () => nudge(-1));
@@ -911,14 +925,16 @@ document.querySelector(".jump").addEventListener("click", (e) => { e.preventDefa
 function fitCode() { code.style.height = "auto"; code.style.height = code.scrollHeight + 2 + "px"; }
 addEventListener("resize", fitCode);
 function loadExample(ex) { pick.value = ex.id; code.value = ex.src; showAbout(ex); renderKnobs(ex); paintCode(); fitCode(); }
-pick.addEventListener("change", () => {
-  const ex = EXAMPLES.find((x) => x.id === pick.value);
+// picking the example that is already picked fires no change, so the card has its own button to put it back
+$("back").addEventListener("click", () => { if (shownEx) switchTo(shownEx); });
+pick.addEventListener("change", () => switchTo(EXAMPLES.find((x) => x.id === pick.value)));
+function switchTo(ex) {
   loadExample(ex); history.replaceState(null, "", "#" + ex.id);
   if (intro.on) endIntro();
   if (running) { pendingRun = true; runProgram(); resetView(); } // stop the old hunt first; the new one starts once the hunter is back
   else if (ready) runProgram();
   else { resetView(); if (!firstRun) pendingRun = true; } // still loading or restarting: it runs as soon as the hunter is back
-});
+}
 function encode(s) { // in slices: spreading a long program's bytes into one call overflows the stack
   const bytes = new TextEncoder().encode(s); let bin = "";
   for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
