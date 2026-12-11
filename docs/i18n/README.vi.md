@@ -60,7 +60,7 @@ một mình trong terminal sẽ mở một dấu nhắc tương tác (`trawl rep
 ## Nó bắt đầu từ đâu: bài toán Erdős 727
 
 [OEIS A343507](https://oeis.org/A343507) hỏi, với mỗi n, số k nhỏ nhất sao cho
-((k+n)!)^2 chia hết (2k)!. Nó xuất phát từ [bài toán Erdős 727](https://www.erdosproblems.com/727).
+(2k)! chia hết cho ((k+n)!)^2. Nó xuất phát từ [bài toán Erdős 727](https://www.erdosproblems.com/727).
 Daniel Mizrahi đã tìm ra chín số hạng đầu tiên vào năm 2021 bằng chương trình C của riêng anh, đến
 a(9) = 2935782889, và bảng số dừng ở đó suốt năm năm.
 
