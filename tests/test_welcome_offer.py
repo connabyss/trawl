@@ -49,7 +49,7 @@ def test_a_starter_an_open_pull_request_already_fixes_is_not_offered():
     out = thank("docs: Indonesian README Fixes #415\n")
     assert "x/415" not in out and "[Tidy the README badges](https://x/31) is open" in out, out
     out = thank("something Fixes #4150\n")  # #4150 is not #415: only the whole number counts
-    assert "nobody has picked it up yet" in out, out
+    assert "x/415)" in out, out
     out = thank("Fixes #415 and #31\n")  # every starter taken: the plain list
     assert "x/415" not in out and "x/31" not in out and "[good first issues](E)" in out, out
     out = thank("FAIL")  # pull requests unreadable: offer none rather than one that may be taken
