@@ -17,5 +17,12 @@
   "crowd_words": 70,
   "min_font_px": 12,
   "min_image_text_px": 7,
-  "ignore": []
+  "ignore": [
+    {
+      "page": "README",
+      "check": "contrast",
+      "match": "search-phone.svg",
+      "why": "OCR misreads the animated terminal text. Every text color in media/search-phone.svg is 6.6:1 or more on its background (6fae94 7.3, ff5fa2 6.6, c4eed6 14.8, ecfff4 18.1); the desktop search.svg gets the same false read."
+    }
+  ]
 }
