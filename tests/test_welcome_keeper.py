@@ -26,6 +26,7 @@ def test_grab_offers_only_open_untaken_starters_good_first_first():
         issue(3, "good first issue", assignees=["alice"]),      # taken
         issue(4, "good first issue", state="closed"),           # done
         issue(5, "help wanted", "help wanted: robot"),          # a robot seat, not a starter
+        issue(8, "good first issue", "help wanted: robot"),     # a robot seat even when also marked good first
         issue(6, "good first issue", pr=True),                   # a pull request
         issue(7, "enhancement"),                                 # not offered
     ])
@@ -95,6 +96,21 @@ def test_a_hiccup_never_brings_back_a_link_that_was_broken_last_time():
     assert wk.settle(wk.UNKNOWN, url, "") is None                                   # never seen broken: keep it
     assert wk.settle(None, url, f"{url}") is None                                   # checked fine: back it comes
     assert wk.settle("it answers 404", url, "") == "it answers 404"
+
+
+def test_reading_past_the_page_limit_stops_instead_of_guessing():
+    calls = []
+    real = wk.gh
+    wk.gh = lambda path: calls.append(path) or [{}] * 100
+    try:
+        list(wk.pages("repos/x/y/issues/1/comments", limit=2))
+    except wk.Truncated:
+        pass
+    else:
+        raise AssertionError("a full last page means there may be more: never treat it as the whole list")
+    finally:
+        wk.gh = real
+    assert len(calls) == 2
 
 
 def test_links_finds_markdown_and_bare_urls_once():

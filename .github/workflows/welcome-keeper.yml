@@ -10,7 +10,7 @@ on:
   issues:
     types: [opened, closed, reopened, assigned, unassigned, labeled, unlabeled]
   issue_comment:
-    types: [created]          # "I'd like to take this" takes an issue off the Grab one list
+    types: [created, edited, deleted]  # "I'd like to take this" takes an issue off the Grab one list
   push:
     branches: [main]          # a merge: new contributor, new template
   release:

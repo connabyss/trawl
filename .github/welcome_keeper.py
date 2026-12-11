@@ -58,6 +58,10 @@ def gh_or_none(path):
         raise
 
 
+class Truncated(RuntimeError):
+    """More pages than the keeper reads: it says so rather than act on half the list."""
+
+
 def pages(path, limit=10):
     for page in range(1, limit + 1):
         sep = "&" if "?" in path else "?"
@@ -65,6 +69,7 @@ def pages(path, limit=10):
         yield from batch
         if len(batch) < 100:
             return
+    raise Truncated(f"{path} has more than {limit * 100} entries")
 
 
 # ---------- small helpers (pure, tested offline) ----------
@@ -146,9 +151,10 @@ def pick_grab(issues: list[dict], take: int = 4, taken=lambda i: False) -> list[
     Taken means assigned, claimed in a comment, or named by an open pull request (the `taken` check)."""
     def labels(i):
         return {lb["name"] for lb in i.get("labels", [])}
-    free = [i for i in issues if "pull_request" not in i and i.get("state", "open") == "open" and not i.get("assignees")]
+    free = [i for i in issues if "pull_request" not in i and i.get("state", "open") == "open" and not i.get("assignees")
+            and "help wanted: robot" not in labels(i)]
     first = [i for i in free if "good first issue" in labels(i)]
-    help_ = [i for i in free if "help wanted" in labels(i) and "help wanted: robot" not in labels(i) and i not in first]
+    help_ = [i for i in free if "help wanted" in labels(i) and i not in first]
     out = []
     for i in sorted(first, key=lambda i: -i["number"]) + sorted(help_, key=lambda i: -i["number"]):
         if len(out) == take:
@@ -277,7 +283,9 @@ def check_link(url: str, repo: str) -> str | None:
         it = gh_or_none(f"repos/{m.group(1)}/issues/{m.group(3)}")
         if it is None:
             return "that issue or pull request doesn't exist"
-        if m.group(2) == "issues" and "pull_request" not in it and it["state"] == "closed":
+        # a closed issue here was an offer that's gone; a closed one elsewhere is history (a report that got fixed)
+        if (m.group(2) == "issues" and "pull_request" not in it and it["state"] == "closed"
+                and m.group(1).lower() == repo.lower()):
             return f"issue {m.group(3)} is closed ({it.get('state_reason') or 'done'})"
         return None
     m = re.match(r"https://github\.com/([\w.-]+/[\w.-]+)/(?:blob|tree)/([^/#?]+)/?([^#?]*)", url)
@@ -329,7 +337,7 @@ class Facts:
 
     def _outside(self):
         if not hasattr(self, "_merged"):
-            prs = [p for p in pages(f"repos/{self.repo}/pulls?state=closed&sort=updated&direction=desc")
+            prs = [p for p in pages(f"repos/{self.repo}/pulls?state=closed&sort=updated&direction=desc", limit=30)
                    if p.get("merged_at") and p["user"]["login"].lower() != self.owner.lower() and not is_bot(p["user"])]
             self._merged = sorted(prs, key=lambda p: p["merged_at"])
         return self._merged
@@ -443,6 +451,12 @@ def report(repo: str, problems: list[str], dry: bool, unsure: bool = False):
     if found:
         gh(f"repos/{repo}/issues/{found[0]['number']}", "-X", "PATCH", data={"body": body})
     else:
+        try:  # the label may not exist yet on a repo's first report
+            gh(f"repos/{repo}/labels", "-X", "POST", data={
+                "name": REPORT_LABEL, "color": "0e8a16",
+                "description": "Welcome Keeper took a stale link out of a pinned Discussion"})
+        except subprocess.CalledProcessError:
+            pass  # already there
         gh(f"repos/{repo}/issues", "-X", "POST",
            data={"title": "Welcome Keeper: a pinned Discussion had a stale link", "body": body,
                  "labels": [REPORT_LABEL], "assignees": [repo.split("/")[0]]})
