@@ -25,6 +25,9 @@ Or on your own machine:
 pip install trawl-lang
 ```
 
+That gives you `trawl run`, which works anywhere Python 3.10+ does, Windows included, with no C compiler.
+`trawl fast` is the optional speed-up: it needs gcc or clang (on Windows, [w64devkit](https://github.com/skeeto/w64devkit) or MSYS2).
+
 (To work on Trawl itself: `git clone https://github.com/connabyss/trawl && cd trawl && pip install -e .`)
 
 Save this as `rivers.trawl`. It follows the rule x -> x + (digit sum of x)^2:

@@ -1,8 +1,18 @@
-# A first look at Trawl. Numbers go on a stack; words use them up.
-# Every line this prints that starts with a number shows up as a catch.
+# A first look at Trawl. Numbers go on
+# a stack, and words use them up. Each
+# line it prints that starts with a
+# number gets a card.
+
+# make a word: sq multiplies a number
+# by itself
 : sq dup * ;
+
 12 sq . ." is 12 squared" 10 emit
+
 100 dup 2 swap power . ." is 2 to the power " . ." (numbers never overflow)" 10 emit
+
 1234 10 digsum . ." is the digit sum of 1234" 10 emit
+
 255 2 digsum . ." is how many 1 bits 255 has" 10 emit
+
 42 7 bury  7 dig . ." is what cell 7 of the seabed holds" 10 emit

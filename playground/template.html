@@ -53,8 +53,14 @@ button.primary.nudge { animation: nudge 1.4s ease-in-out infinite; }
 button:disabled { opacity: .6; cursor: default; }
 :focus-visible { outline: 2px solid var(--sonar); outline-offset: 2px; }
 
-.tag { margin: 4px 0 16px; font-size: 17px; color: var(--muted); }
-.tag em { font-style: normal; color: var(--ink); }
+.what { margin: 2px 0 16px; }
+.what-is { margin: 0; font-size: 17px; color: var(--muted); }
+.what-is b { color: var(--ink); font-weight: 600; }
+.what-do { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 6px 0 0; padding: 0; list-style: none; counter-reset: what; font-size: 14px; color: var(--muted); }
+.what-do li { counter-increment: what; }
+.what-do li::before { content: counter(what); display: inline-grid; place-items: center; width: 18px; height: 18px; margin-right: 7px; border-radius: 50%;
+  border: 1px solid var(--edge-strong); font: 500 11px/1 var(--mono); color: var(--sonar); vertical-align: 1px; }
+.what-do b { color: var(--sonar); font-weight: 600; }
 .callout { display: flex; align-items: flex-start; gap: 12px; margin: 12px 12px 0; padding: 12px 14px; border-radius: 10px; background: rgba(196, 238, 214, .09); border: 1px solid var(--edge-strong); }
 .callout p { margin: 0; flex: 1; font-size: 16px; line-height: 1.4; color: var(--ink); transition: opacity .35s ease; }
 .callout p.out { opacity: 0; }
@@ -81,6 +87,14 @@ button:disabled { opacity: .6; cursor: default; }
 .about p { margin: 0; color: var(--ink); }
 .about p.try { margin-top: 6px; color: var(--muted); font-size: 14px; }
 .about p.try b { color: var(--warm); font-weight: 650; }
+.about p.try[hidden] { display: none; }
+.about.mine { border-left-color: var(--warm); }
+.about.mine h2 { color: var(--warm); }
+.about p.back { margin-top: 8px; }
+.about p.back[hidden] { display: none; }
+.about p.back button { min-height: 36px; padding: 5px 12px; font-size: 13px; }
+.catch .num.tap { cursor: pointer; border-bottom: 1px dotted currentColor; }
+.catch .num.open { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
 
 .deck { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .deck > .about { grid-column: 1 / -1; margin-top: 0; max-width: 860px; }
@@ -144,7 +158,9 @@ footer code { font-family: var(--mono); color: var(--muted); }
   .brand span { display: none; }
   header button { min-height: 36px; padding: 5px 10px; font-size: 13px; }
   #examples { order: 10; flex: 1 1 100%; min-width: 0; min-height: 38px; }
-  .tag { display: none; }
+  .what { margin: 0 0 10px; }
+  .what-is { font-size: 14px; line-height: 1.4; }
+  .what-do { gap: 4px 14px; font-size: 13px; }
   .deck { grid-template-columns: 1fr; gap: 12px; }
   .deck > .about { order: -2; padding: 10px 12px; }
   .about h2 { font-size: 14px; margin: 0 0 2px; }
@@ -166,6 +182,7 @@ footer code { font-family: var(--mono); color: var(--muted); }
   .catch .num { font-size: 19px; }
   .catch .num.long { font-size: 14px; }
   .catch .say { font-size: 13px; }
+  textarea, .hl { font-size: 13px; padding: 12px; }
   textarea { min-height: 260px; }
   .hide-sm { display: none; }
   .jump { display: block; }
@@ -187,16 +204,19 @@ footer code { font-family: var(--mono); color: var(--muted); }
     <button id="run" class="primary" disabled>Diving…</button>
   </header>
 
-  <p class="tag">Trawl hunts for numbers that fit a rule. <em>Change a number, press Run, and watch.</em></p>
+  <section class="what" aria-label="What this is">
+    <p class="what-is"><b>Trawl is a tiny programming language for hunting whole numbers that fit a rule.</b> It runs right here, no install.</p>
+    <ol class="what-do"><li><b>The program</b> says what to look for.</li><li><b>Catches</b> show each number it finds.</li><li><b>Change</b> a glowing number, press <b>Run</b>.</li></ol>
+  </section>
 
   <main class="deck">
-    <div class="about" id="about"><h2 id="about-title"></h2><p id="about-text"></p><p class="try" id="about-try"></p></div>
+    <div class="about" id="about"><h2 id="about-title"></h2><p id="about-text"></p><p class="try" id="about-try"></p><p class="back" id="about-back" hidden><button id="back" type="button"></button></p></div>
     <section class="panel code-panel" id="code-panel" aria-label="Program">
       <div class="panel-head"><b>The program</b><span class="keys hide-sm"><kbd>Ctrl</kbd> + <kbd>Enter</kbd> runs or stops it</span></div>
       <div class="editor"><pre class="hl" id="hl" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Trawl program"></textarea></div>
     </section>
     <section class="panel sonar" aria-label="Catches">
-      <div class="panel-head"><b>Catches</b><span id="status"><span class="dot"></span><span id="status-text">diving: loading the interpreter…</span></span></div>
+      <div class="panel-head"><b id="catches-head">Catches</b><span id="status"><span class="dot"></span><span id="status-text">diving: loading the interpreter…</span></span></div>
       <div class="callout" id="callout" aria-live="polite"><p id="caption">Loading the hunter…</p><button id="skip">Skip</button></div>
       <div class="knobs" id="knobs"></div>
       <div class="counter"><strong id="count">0</strong><span id="count-label">catches</span><span id="now" class="now"></span></div>
@@ -227,7 +247,9 @@ footer code { font-family: var(--mono); color: var(--muted); }
 
   <footer>
     This page runs Trawl's careful reference interpreter in your browser, so it is much slower than
-    <code>trawl fast</code> on your own machine.
+    <code>trawl fast</code> on your own machine. On your machine, <code>pip install trawl-lang</code> gives you
+    <code>trawl run</code>, which works anywhere Python 3.10+ does. <code>trawl fast</code> is the optional speed-up and
+    needs a C compiler (gcc or clang; on Windows, <a href="https://github.com/skeeto/w64devkit">w64devkit</a>).
     <a href="https://github.com/connabyss/trawl/blob/main/docs/SPEC.md">Language spec</a> ·
     <a href="https://github.com/connabyss/trawl">Code on GitHub</a>
   </footer>
@@ -509,7 +531,17 @@ updateSoundButton();
 const $ = (id) => document.getElementById(id);
 const code = $("code"), out = $("out"), runBtn = $("run"), pick = $("examples"), list = $("catches"), alertBox = $("alert");
 let count = 0, lineBuf = "";
-function setCount(n) { count = n; $("count").textContent = n.toLocaleString("en-US"); $("count-label").textContent = n === 1 ? "catch" : "catches"; }
+// a program with no loop (like 2 3 * 5 + .) isn't a hunt: what it prints are answers, not catches
+let hunting = true;
+function isHunt(src) {
+  const bare = src.split("\n").map((l) => l.includes('."') ? l : l.split("#")[0]).join("\n").replace(/\."[^"]*"/g, " ");
+  return /(^|\s)\[(\s|$)|(^|\s)wave(\s|$)/.test(bare);
+}
+function setCount(n) {
+  count = n; $("count").textContent = n.toLocaleString("en-US");
+  $("count-label").textContent = hunting ? (n === 1 ? "catch" : "catches") : (n === 1 ? "answer" : "answers");
+  $("catches-head").textContent = hunting ? "Catches" : "Answers";
+}
 function shorten(s) { return s.length > 22 ? s.slice(0, 9) + "…" + s.slice(-9) : s; }
 function lockOn(el, value) { // the number scrambles, then locks on digit by digit
   if (REDUCED) { el.textContent = value; return; }
@@ -518,6 +550,7 @@ function lockOn(el, value) { // the number scrambles, then locks on digit by dig
     const k = Math.min(1, (t - start) / dur), fixed = Math.floor(k * value.length);
     let s = value.slice(0, fixed);
     for (let i = fixed; i < value.length; i++) s += /\d/.test(value[i]) ? String((Math.random() * 10) | 0) : value[i];
+    if (el.dataset.stop) return; // tapped open mid-animation: the full number stays
     el.textContent = s;
     if (k < 1) requestAnimationFrame(step);
   })(start);
@@ -557,7 +590,16 @@ function addCatch(line, label) {
   const li = document.createElement("li"); li.className = "catch fresh" + (label ? " find" : "");
   const num = document.createElement("span"); num.className = "num" + (n.length > 12 ? " long" : "");
   num.title = n;
-  const say = document.createElement("span"); say.className = "say"; fillSay(say, line.trim());
+  // a line that is only the number would show it twice: the card shows it once
+  const say = document.createElement("span"); say.className = "say";
+  if (line.trim() !== n) fillSay(say, line.trim()); else li.classList.add("bare");
+  if (line.trim() === n && shorten(n) !== n) { // and a tap shows it in full, if the card had to shorten it
+    num.classList.add("tap"); num.tabIndex = 0; num.setAttribute("role", "button");
+    num.setAttribute("aria-label", n.replace("-", "").length + "-digit number, tap to see it in full");
+    const flip = () => { num.dataset.stop = "1"; const open = num.classList.toggle("open"); num.textContent = open ? n : shorten(n); };
+    num.addEventListener("click", flip);
+    num.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+  }
   if (label) { const b = document.createElement("b"); b.textContent = label; say.prepend(b); }
   li.append(num, say);
   list.prepend(li);
@@ -750,6 +792,7 @@ function runProgram() {
   if (!intro.on && !intro.justEnded) $("callout").hidden = true; // the tour is over: give the space to the catches
   intro.justEnded = false;
   runBtn.classList.remove("nudge");
+  hunting = isHunt(code.value);
   resetView();
   running = true; runBtn.textContent = "Stop"; runBtn.classList.add("stop");
   setStatus("hunting…", "busy");
@@ -766,8 +809,11 @@ function runProgram() {
 
 /* ---------------------------------------------------------------- examples, sharing, editor */
 for (const ex of EXAMPLES) { const o = document.createElement("option"); o.value = ex.id; o.textContent = ex.title; pick.append(o); }
+let shownEx = null;
 function showAbout(ex) {
+  shownEx = ex || null;
   $("about").hidden = !ex;
+  $("about").classList.remove("mine"); $("about-try").hidden = false; $("about-back").hidden = true;
   if (!ex) return;
   $("about-title").textContent = ex.title;
   $("about-text").textContent = ex.about;
@@ -778,8 +824,25 @@ function showAbout(ex) {
     $("about-try").append(b, ex.try);
   }
 }
+/* the card on top belongs to the example only while the code is still that example (its knob numbers aside):
+   once the code is changed by hand it says so, instead of describing a program that isn't there */
+function sameProgram(a, b, ex) {
+  for (const [, pat] of ex.knobs || []) { const re = knobRegex(pat); a = a.replace(re, pat); b = b.replace(re, pat); }
+  return a === b;
+}
+function followCode() {
+  if (!shownEx) return;
+  const mine = !sameProgram(code.value, shownEx.src, shownEx);
+  if (mine === $("about").classList.contains("mine")) return;
+  $("about").classList.toggle("mine", mine);
+  $("about-title").textContent = mine ? "Your own program" : shownEx.title;
+  $("about-text").textContent = mine ? `You changed the code, so this is your own hunt now. It started as "${shownEx.title}".` : shownEx.about;
+  $("about-try").hidden = mine; $("about-back").hidden = !mine;
+  $("back").textContent = `Put "${shownEx.title}" back`;
+}
 /* knobs: the numbers worth changing, as big controls. Changing one rewrites the program and hunts again. */
 let knobs = [];
+function niceStep(v) { return Math.max(1, 10 ** (Math.floor(Math.log10(Math.max(1, Math.abs(v)))) - 1)); }
 function knobRegex(pat) { return new RegExp(pat.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace("#", "(-?\\d+)")); }
 function renderKnobs(ex) {
   const box = $("knobs"); box.textContent = ""; knobs = [];
@@ -793,8 +856,8 @@ function renderKnobs(ex) {
     const range = row.querySelector("input"), outEl = row.querySelector("output"), [less, more] = row.querySelectorAll("button");
     Object.assign(range, { min: lo, max: hi, step, value: m[1] });
     const k = { re, pat, range, outEl, row, lo, hi, step };
-    const set = (v, now) => {
-      v = Math.max(lo, Math.min(hi, Math.round(v / step) * step || lo));
+    const set = (v, exact) => {
+      v = Math.max(lo, Math.min(hi, exact ? v : Math.round(v / step) * step || lo));
       range.value = v; outEl.textContent = Number(v).toLocaleString("en-US");
       code.value = code.value.replace(re, () => pat.replace("#", String(v)));
       flashKnobs(false);
@@ -802,8 +865,15 @@ function renderKnobs(ex) {
       changed();
     };
     range.addEventListener("input", () => set(+range.value));
-    less.addEventListener("click", () => set(+range.value - step, true));
-    more.addEventListener("click", () => set(+range.value + step, true));
+    // the buttons start from the number in the code (the slider may have rounded it) and move by a step
+    // that fits its size: 101 goes to 110, 150, 200; 20,000 goes to 21,000
+    const nudge = (dir) => {
+      const m = code.value.match(re), cur = m ? Number(m[1]) : +range.value, s = niceStep(cur);
+      if (!Number.isFinite(cur)) return set(cur < 0 ? lo : hi, true); // too big for a float: back into range
+      set(dir > 0 ? (Math.floor(cur / s) + 1) * s : (Math.ceil(cur / s) - 1) * s, true);
+    };
+    less.addEventListener("click", () => nudge(-1));
+    more.addEventListener("click", () => nudge(1));
     outEl.textContent = BigInt(m[1]).toLocaleString("en-US");
     box.append(row); knobs.push(k);
   }
@@ -852,15 +922,20 @@ let pendingRun = false, runId = 0;
 const nowAt = { value: "", since: 0 };
 $("about-text").addEventListener("click", () => $("about").classList.toggle("open"));
 document.querySelector(".jump").addEventListener("click", (e) => { e.preventDefault(); $("code-panel").scrollIntoView({ behavior: REDUCED ? "auto" : "smooth" }); });
-function loadExample(ex) { pick.value = ex.id; code.value = ex.src; showAbout(ex); renderKnobs(ex); paintCode(); }
-pick.addEventListener("change", () => {
-  const ex = EXAMPLES.find((x) => x.id === pick.value);
+// the editor grows to fit the program, so no line hides below a scroll bar
+function fitCode() { code.style.height = "auto"; code.style.height = code.scrollHeight + 2 + "px"; }
+addEventListener("resize", fitCode);
+function loadExample(ex) { pick.value = ex.id; code.value = ex.src; showAbout(ex); renderKnobs(ex); paintCode(); fitCode(); }
+// picking the example that is already picked fires no change, so the card has its own button to put it back
+$("back").addEventListener("click", () => { if (shownEx) switchTo(shownEx); });
+pick.addEventListener("change", () => switchTo(EXAMPLES.find((x) => x.id === pick.value)));
+function switchTo(ex) {
   loadExample(ex); history.replaceState(null, "", "#" + ex.id);
   if (intro.on) endIntro();
   if (running) { pendingRun = true; runProgram(); resetView(); } // stop the old hunt first; the new one starts once the hunter is back
   else if (ready) runProgram();
   else { resetView(); if (!firstRun) pendingRun = true; } // still loading or restarting: it runs as soon as the hunter is back
-});
+}
 function encode(s) { // in slices: spreading a long program's bytes into one call overflows the stack
   const bytes = new TextEncoder().encode(s); let bin = "";
   for (let i = 0; i < bytes.length; i += 8192) bin += String.fromCharCode(...bytes.subarray(i, i + 8192));
@@ -877,13 +952,13 @@ $("share").addEventListener("click", async () => {
 function loadFromHash() {
   const h = location.hash.slice(1);
   if (h.startsWith("code=")) {
-    try { code.value = decode(h.slice(5)); showAbout(null); renderKnobs(null); paintCode(); pick.selectedIndex = -1; endIntro(); $("callout").hidden = true; return; } catch {}
+    try { code.value = decode(h.slice(5)); showAbout(null); renderKnobs(null); paintCode(); fitCode(); pick.selectedIndex = -1; endIntro(); $("callout").hidden = true; return; } catch {}
   }
   const ex = EXAMPLES.find((x) => x.id === h) || EXAMPLES[0];
   loadExample(ex);
   if (ex !== EXAMPLES[0]) endIntro(); // the tour is about the first example; a link to another one skips it
 }
-code.addEventListener("input", () => { syncKnobs(); paintCode(); changed(); });
+code.addEventListener("input", () => { syncKnobs(); paintCode(); followCode(); fitCode(); changed(); });
 code.addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); runProgram(); }
   else if (e.key === "Tab" && !e.shiftKey) { e.preventDefault(); code.setRangeText("  ", code.selectionStart, code.selectionEnd, "end"); }

@@ -94,7 +94,7 @@ EXAMPLES = [
 # "#" in its place, lowest, highest, step)
 KNOBS = {
     "curse": [("Test every number up to", ": top # ;", 500, 20000, 500), ("Flips before giving up", ": limit # ;", 10, 200, 10)],
-    "collatz": [("Test every number up to", "dup # <", 1000, 100000, 1000)],
+    "collatz": [("Test every number up to", "dup # <", 10, 100000, 10)],
     "hello": [("2 to the power", "# dup 2 swap power", 1, 3000, 1)],
     "rivers": [("Start the river at", "# 1 1 [", 1, 500, 1), ("How many stops", "dup # <", 2, 300, 1)],
     "zerofree": [("Check powers of 2 up to", "dup # <", 10, 3000, 10)],
