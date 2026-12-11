@@ -59,8 +59,9 @@ def test_only_fresh_merges_are_thanked():
                       + "2\tben\tUser\tclosed\t2026-11-10T01:00:00Z" + t)  # merged weeks ago, just commented on
     assert len(posts) == 1, posts
     assert "issues/1/comments" in posts[0] and "Merged, your first one. Clean work. Thanks @amy." in posts[0]
-    # CH 12-10 (trawl #145): dry and specific, and the title's "(#9)" is dropped so the issue isn't named twice
-    assert "**A thing** made it in. It's in [README.md](T/blob/main/README.md) now." in posts[0] and "(#9)" not in posts[0]
+    # CH 12-11 (connabyss PR 88): the title is never spliced into our sentence; with no description, the main file
+    assert "It changes `README.md`.\n\nIt's in [README.md](T/blob/main/README.md) now." in posts[0]
+    assert "A thing" not in posts[0] and "made it in" not in posts[0] and "(#9)" not in posts[0]
     assert "connabyss.github.io/room/" in posts[0]  # a first merge links the gene it earned
 
 
