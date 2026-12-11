@@ -58,7 +58,7 @@ def test_only_fresh_merges_are_thanked():
     posts = run_sweep("1\tamy\tUser\tclosed\t2026-12-02T01:00:00Z" + t   # merged yesterday: thanked
                       + "2\tben\tUser\tclosed\t2026-11-10T01:00:00Z" + t)  # merged weeks ago, just commented on
     assert len(posts) == 1, posts
-    assert "issues/1/comments" in posts[0] and "Thanks @amy, clean work." in posts[0]
+    assert "issues/1/comments" in posts[0] and "Merged, your first one. Clean work. Thanks @amy." in posts[0]
     # CH 12-10 (trawl #145): dry and specific, and the title's "(#9)" is dropped so the issue isn't named twice
     assert "**A thing** made it in. It's in [README.md](T/blob/main/README.md) now." in posts[0] and "(#9)" not in posts[0]
     assert "connabyss.github.io/room/" in posts[0]  # a first merge links the gene it earned
