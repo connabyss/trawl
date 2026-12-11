@@ -550,6 +550,7 @@ function lockOn(el, value) { // the number scrambles, then locks on digit by dig
     const k = Math.min(1, (t - start) / dur), fixed = Math.floor(k * value.length);
     let s = value.slice(0, fixed);
     for (let i = fixed; i < value.length; i++) s += /\d/.test(value[i]) ? String((Math.random() * 10) | 0) : value[i];
+    if (el.dataset.stop) return; // tapped open mid-animation: the full number stays
     el.textContent = s;
     if (k < 1) requestAnimationFrame(step);
   })(start);
@@ -595,7 +596,7 @@ function addCatch(line, label) {
   if (line.trim() === n && shorten(n) !== n) { // and a tap shows it in full, if the card had to shorten it
     num.classList.add("tap"); num.tabIndex = 0; num.setAttribute("role", "button");
     num.setAttribute("aria-label", n.replace("-", "").length + "-digit number, tap to see it in full");
-    const flip = () => { const open = num.classList.toggle("open"); num.textContent = open ? n : shorten(n); };
+    const flip = () => { num.dataset.stop = "1"; const open = num.classList.toggle("open"); num.textContent = open ? n : shorten(n); };
     num.addEventListener("click", flip);
     num.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
   }

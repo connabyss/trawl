@@ -96,10 +96,16 @@ async function reportFixes(browser) {
   expect(await p.$eval("#count-label", (e) => e.textContent) === "answer", "plain calculation: counted as an answer, not a catch");
   expect(await p.$eval("#catches-head", (e) => e.textContent) === "Answers", "plain calculation: the panel says Answers");
   // a huge bare answer is shortened, and a tap on it shows it all
-  await type("2 300 power ."); await p.click("#run"); await idle(p);
-  const huge = await p.$("#catches .catch .num.tap");
+  // (tapped the moment it lands, while its digits still scramble: the animation must not shorten it again)
+  await type("2 300 power ."); await p.click("#run");
+  const huge = await p.waitForSelector("#catches .catch .num.tap", T).catch(() => null);
   expect(!!huge, "huge bare answer: its number can be tapped");
-  if (huge) { await p.waitForTimeout(700); await huge.click(); expect((await huge.textContent()).length > 80, "huge bare answer: a tap shows every digit"); }
+  if (huge) {
+    await huge.evaluate((e) => e.click()); await p.waitForTimeout(800);
+    expect((await huge.textContent()).length > 80, "huge bare answer: a tap shows every digit, even mid-animation");
+    await huge.click(); expect((await huge.textContent()).length < 25, "huge bare answer: a second tap shortens it again");
+  }
+  await idle(p);
   // the example is still picked, so the picker can't bring it back: the card's button does
   expect(await p.isVisible("#back"), "own code: a button puts the example back");
   await p.click("#back"); await idle(p);
