@@ -21,7 +21,9 @@ case "$args" in
   *"/files"*) echo "src/x.py" ;;
   *"pulls/7 --jq"*) printf '' ;;
   *"labels=good%20first%20issue"*) printf '%s' "$FAKE_OPEN" ;;
-  *"pulls?state=open"*) [ "$FAKE_PRS" = FAIL ] && exit 1; printf '%s' "$FAKE_PRS" ;;
+  *"pulls?state=open"*) [ "$FAKE_PRS" = FAIL ] && exit 1
+    # one line per page: without --paginate only the first page comes back
+    if [[ $* == *--paginate* ]]; then printf '%s' "$FAKE_PRS"; else printf '%s' "$FAKE_PRS" | head -n 1; fi ;;
   *"is:merged merged:<"*) echo 2 ;;
   *"is:pull-request is:merged"*) echo "" ;;
   *"is:issue"*) echo 0 ;;
@@ -50,6 +52,8 @@ def test_a_starter_an_open_pull_request_already_fixes_is_not_offered():
     assert "x/415" not in out and "[Tidy the README badges](https://x/31) is open" in out, out
     out = thank("something Fixes #4150\n")  # #4150 is not #415: only the whole number counts
     assert "x/415)" in out, out
+    out = thank("docs: typo #9\ndocs: Indonesian README Fixes #415\n")  # a claim on a later page still counts
+    assert "x/415" not in out and "[Tidy the README badges](https://x/31) is open" in out, out
     out = thank("Fixes #415 and #31\n")  # every starter taken: the plain list
     assert "x/415" not in out and "x/31" not in out and "[good first issues](E)" in out, out
     out = thank("FAIL")  # pull requests unreadable: offer none rather than one that may be taken
