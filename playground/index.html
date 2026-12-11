@@ -789,10 +789,11 @@ function runProgram() {
     startWorker();
     return;
   }
-  if (!intro.on && !intro.justEnded) $("callout").hidden = true; // the tour is over: give the space to the catches
+  hunting = isHunt(code.value);
+  // the tour is over: give the space to the catches (and "see what it catches" is wrong for a plain calculation)
+  if (!intro.on && (!intro.justEnded || !hunting)) $("callout").hidden = true;
   intro.justEnded = false;
   runBtn.classList.remove("nudge");
-  hunting = isHunt(code.value);
   resetView();
   running = true; runBtn.textContent = "Stop"; runBtn.classList.add("stop");
   setStatus("hunting…", "busy");

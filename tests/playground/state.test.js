@@ -95,6 +95,7 @@ async function reportFixes(browser) {
   expect(card.num === "11" && card.text === "", `plain calculation: 11 shown once (${JSON.stringify(card)})`);
   expect(await p.$eval("#count-label", (e) => e.textContent) === "answer", "plain calculation: counted as an answer, not a catch");
   expect(await p.$eval("#catches-head", (e) => e.textContent) === "Answers", "plain calculation: the panel says Answers");
+  expect(!(await p.isVisible("#callout")), "plain calculation: no tip about catches");
   // a huge bare answer is shortened, and a tap on it shows it all
   // (tapped the moment it lands, while its digits still scramble: the animation must not shorten it again)
   await type("2 300 power ."); await p.click("#run");
