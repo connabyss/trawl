@@ -3,9 +3,14 @@
 The times are from a real  run on one core; only the typing of the command is paced by hand. Lines
 appear at set times with SVG <animate> only, so it plays inside a plain <img> on GitHub.
 Run: python media/make_search_svg.py media/search.svg
+     python media/make_search_svg.py media/search-phone.svg --phone   (lines wrapped for a phone screen)
 """
 import sys
 from html import escape
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from svg_wrap import PHONE_COLS, wrap  # noqa: E402
 
 # the Black sun palette from the connabyss profile: mint, a magenta highlight, dim green, near-white
 G, Y, D, T, R, B = "#c4eed6", "#ff5fa2", "#6fae94", "#ecfff4", "#ff9a85", "#28d6e2"
@@ -81,4 +86,8 @@ L += [(end, [("~ done in 0:09", D, 0), ("      real time, one core, no edits", D
       (end + 0.9, [("a(9) = 2935782889 was found in 2021. Then the table sat still for five years.", T, 0)]),
       (end + 2.0, [("a(10), a(11), a(12) were found in November 2026 and are now in the OEIS.", Y, 1)]),
       (end + 3.0, [("This same search reproduces them: 8 minutes, 33 minutes, about 5 hours on 6 cores.", T, 0)])]
-write(sys.argv[1], "Trawl finds the first eight terms of OEIS A343507 in about 10 seconds, in real time", L, round(end + 12, 1))
+PHONE = "--phone" in sys.argv[2:]
+if PHONE:  # every line wrapped to fit a phone; the typed command is short enough as it is
+    L = [w for line in L for w in ([line] if len(line) == 3 or not line[1] else [(line[0], p) for p in wrap(line[1])])]
+write(sys.argv[1], "Trawl finds the first eight terms of OEIS A343507 in about 10 seconds, in real time", L, round(end + 12, 1),
+      width=round(2 * PAD + PHONE_COLS * CW) if PHONE else 860)
