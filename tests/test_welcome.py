@@ -12,7 +12,8 @@ import textwrap
 from pathlib import Path
 
 FLOW = (Path(__file__).resolve().parent.parent / ".github" / "workflows" / "welcome.yml").read_text(encoding="utf-8")
-PR_SCRIPT = textwrap.dedent(FLOW.split("  pull-requests:\n", 1)[1].split("- run: |\n", 1)[1])
+PR_SCRIPT = textwrap.dedent(FLOW.split("  pull-requests:\n", 1)[1].split("- run: |\n", 1)[1]
+                            .split("\n      # A hand-started run also", 1)[0])
 
 FAKE_GH = r'''#!/usr/bin/env bash
 args="$*"
@@ -133,3 +134,28 @@ def test_our_own_pull_requests_do_not_wake_the_sweep():
     keys = [x.strip() for x in run.splitlines() if x.strip() and not x.strip().startswith("#")]  # live lines only
     assert 'branches-ignore: ["claude/**", "dependabot/**"]' in keys
     assert not any(k.startswith("branches:") for k in keys)  # an allow-list would drop forks' pull requests
+
+
+def backfill():
+    """The hand-started run's own code that takes the old quote out of past thank-yous, loaded without running it."""
+    src = FLOW.split("python3 - <<'PY'\n", 1)[1].split("\n          PY\n", 1)[0]
+    ns = {"__name__": "backfill"}
+    exec(textwrap.dedent(src), ns)
+    return ns
+
+
+def test_a_hand_started_run_takes_the_old_quote_out_of_past_thank_yous():
+    # CH 12-11 (PF PR 189): the live thank-yous with a quote get the "What landed" line instead, once, by the bot
+    bf = backfill()
+    old = ("Merged, your 15th across these repos. Thanks @200msEthan.\n\n> The Graham's number wonder answer said "
+           "\"every new floor freezes one more digit on the right\".\n\nCloses #172. [Try it in the playground](P).\n"
+           "<!-- welcome:merged -->")
+    new = bf["fixed"](old, "docs(page): say the Graham wonder answer in plain words (#172)", "page/page.src.html\n")
+    assert new == ("Merged, your 15th across these repos. Thanks @200msEthan.\n\nWhat landed: say the Graham wonder "
+                   "answer in plain words.\n\nCloses #172. [Try it in the playground](P).\n<!-- welcome:merged -->")
+    assert bf["fixed"](new, "x", "") is None  # already fixed: a second run leaves it alone
+    two = "Merged. Thanks @a.\n\n> One line.\n> Two lines.\n\nCloses #3.\n<!-- welcome:merged -->"
+    assert bf["fixed"](two, "fix: x", "tests/t.py\n") == "Merged. Thanks @a.\n\nCloses #3.\n<!-- welcome:merged -->"
+    # the same words as a new thank-you, so old and new read alike
+    for title, files in [("feat!: Add lcm (closes #52)", ""), ("[WIP] fix: wipe it.", ""), ("Update", "docs/A.md\n")]:
+        assert bf["landed"](title, files) == landed(title, files)
