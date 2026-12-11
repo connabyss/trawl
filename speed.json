@@ -30,6 +30,21 @@
    "sha": "f25d7b99ba6b72272e48f64ccd60f6626a3c8823",
    "at": "2026-12-10T20:31:17Z",
    "run": "https://github.com/connabyss/trawl/actions/runs/48640689173"
+  },
+  {
+   "job": "A343507 search, m = 10, n in (3000000000, 3050331584]",
+   "runs": 3,
+   "seconds": {
+    "c": 0.244,
+    "trawl": 0.642,
+    "python": 16.587
+   },
+   "trawl_vs_c": 2.63,
+   "python_vs_trawl": 25.84,
+   "machine": "Linux x86_64, 4 cores (GitHub runner)",
+   "sha": "b6070d1f9bd9d4d93d2c414102a5ee49740aab10",
+   "at": "2026-12-11T05:17:22Z",
+   "run": "https://github.com/connabyss/trawl/actions/runs/48719124113"
   }
  ]
 }
