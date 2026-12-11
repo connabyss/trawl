@@ -1709,3 +1709,58 @@ def test_fast_copy_never_reads_a_big_address_as_small():
     code = to_c(parse("0 3 dup [ drop 7 100000000000000000000 bury 100000000000000000000 dig . 1 - dup ] drop drop"))
     assert not re.search(r"f_(dig|bury)\(K\[", code)
     assert "rt_dig(K[" in code and "rt_bury(K[" in code
+
+# ---------------------------------------------------------------- trawl run --trace
+
+def test_trace_shows_line_word_and_stack_on_stderr(tmp_path):
+    prog = tmp_path / "three.trawl"
+    prog.write_text("5 dup +\n", encoding="utf-8")
+    plain = trawl_cli("run", str(prog))
+    r = trawl_cli("run", str(prog), "--trace")
+    assert r.returncode == 0, r.stderr
+    assert r.stderr.splitlines() == ["1 5 <5>", "1 dup <5 5>", "1 + <10>"]
+    assert r.stdout == plain.stdout  # stdout stays exactly the same
+
+
+def test_trace_names_the_library_file_and_keeps_the_output(tmp_path):
+    prog = tmp_path / "sq.trawl"
+    prog.write_text("use stdlib\n3 sq .\n", encoding="utf-8")
+    r = trawl_cli("run", str(prog), "--trace")
+    assert r.returncode == 0 and r.stdout == "9 \n", r.stderr
+    lines = r.stderr.splitlines()
+    assert lines[0] == "2 3 <3>" and lines[-2:] == ["2 sq <9>", "2 . <>"]
+    assert all(line.startswith("stdlib.trawl:") for line in lines[1:-2])
+
+
+def test_trace_limit_stops_the_trace_not_the_program(tmp_path):
+    prog = tmp_path / "loop.trawl"
+    prog.write_text("1 1 [ drop 1 + dup 1000 < ] . \n", encoding="utf-8")
+    r = trawl_cli("run", str(prog), "--trace", "--trace-limit", "3")
+    assert r.returncode == 0 and r.stdout == trawl_cli("run", str(prog)).stdout, r.stderr
+    assert r.stderr.splitlines() == ["1 1 <1>", "1 1 <1 1>", "1 drop <1>",
+                                     "~ trace stopped after 3 lines (--trace-limit N shows more)"]
+    bad = trawl_cli("run", str(prog), "--trace", "--trace-limit", "0")
+    assert bad.returncode != 0 and "~ --trace-limit needs a number of lines above 0, not 0" in bad.stderr
+
+
+def test_trace_shows_the_want_that_sank_a_world(tmp_path):
+    prog = tmp_path / "worlds.trawl"
+    prog.write_text("1 3 wave dup 2 = want .\n", encoding="utf-8")
+    plain = trawl_cli("run", str(prog))
+    r = trawl_cli("run", str(prog), "--trace")
+    assert r.returncode == 0 and r.stdout == plain.stdout, r.stderr
+    wants = [line for line in r.stderr.splitlines() if " want " in line]
+    assert len(wants) == 2  # the world that sank (1) and the one that lived (2)
+
+
+def test_trace_keeps_running_when_stderr_is_closed(tmp_path):
+    import io
+    from trawl.interp import Trace
+
+    class Closed(io.StringIO):
+        def write(self, s):
+            raise BrokenPipeError
+
+    prog = parse("1 2 + 3 * .\n")
+    out, _ = run(prog, trace=Trace(Closed(), limit=100))
+    assert out == "9 "
