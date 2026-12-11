@@ -310,13 +310,6 @@ def test_siege_line_says_plainly_when_only_the_house_robot_attacked():
     assert "from 1 person and my robot" in wk.siege_line(issues, REPO)
 
 
-if __name__ == "__main__":
-    for name, fn in list(globals().items()):
-        if name.startswith("test_"):
-            fn()
-            print("ok", name)
-
-
 def _run_main(cfg_posts, **swaps):
     saved = {n: getattr(wk, n) for n in ("Facts", "open_report_text", "build", "links", "gh", "update_discussion",
                                           "report")}
@@ -366,3 +359,10 @@ def test_a_post_that_cant_build_keeps_last_reports_bad_links():
                               build=build, open_report_text=lambda repo: old, links=wk.links)
     assert code == 0
     assert any("issues/5" in p for p in reports[0]) and not any("issues/6" in p for p in reports[0])
+
+
+if __name__ == "__main__":
+    for name, fn in list(globals().items()):
+        if name.startswith("test_"):
+            fn()
+            print("ok", name)
