@@ -1,0 +1,8 @@
+# Fresh Catch 2026-12-11-1: the numbers n >= 1 where the alternating digit sum of n in base 8 is a multiple of 8.
+# Made by Trawl on 2026-12-11. No 8 terms in a row of it were anywhere in the OEIS that day
+# (checked against all 402,610 entries of oeis.org/stripped.gz, sha256 788ff1a5f7cb).
+# Closest thing in the OEIS: its first 7 terms appear in a row in A007954, then it splits off.
+# Run it: pip install trawl-lang, then trawl run 2026-12-11-1.trawl
+: ok 8 altsum 8 %  0 = ;
+0 1 bury
+1 1 [ drop dup ok if dup . 1 dig 1 + 1 bury then 1 + 1 dig 20 < ] drop drop
