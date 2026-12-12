@@ -16,6 +16,9 @@ import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import file_issue  # noqa: E402  every robot opens its issues through the same door
+
 LABEL = "flaky"
 STARTER = "good first issue"
 BOT = "github-actions[bot]"  # who posts as the workflow's GITHUB_TOKEN; only its issues count as ours
@@ -169,7 +172,7 @@ def ours(repo):
 
 
 def report(repo, found, run_url, dry):
-    """Files or updates one issue per flaky test. Returns [(test id, "new" | "update" | "skip", issue number)]."""
+    """Files or updates one issue per flaky test. Returns [(test id, "new" | "update" | "skip" | "held", issue number)]."""
     if not found:
         return []
     open_now = {} if dry else ours(repo)
@@ -197,10 +200,10 @@ def report(repo, found, run_url, dry):
                 print(f"--- would file: {title(tid)}\n{issue_body(tid, passes, fails, pass_log, fail_log, run_url)}")
                 done.append((tid, "new", None))
             else:
-                issue = gh(f"repos/{repo}/issues", data={
-                    "title": title(tid), "labels": [LABEL, STARTER],
-                    "body": issue_body(tid, passes, fails, pass_log, fail_log, run_url)})
-                done.append((tid, "new", issue["number"]))
+                issue = file_issue.open_issue(
+                    repo, title(tid), issue_body(tid, passes, fails, pass_log, fail_log, run_url), [LABEL, STARTER],
+                    "contributor", *file_issue.via(gh))
+                done.append((tid, "new", issue["number"]) if issue else (tid, "held", None))
     return done
 
 
