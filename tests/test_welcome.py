@@ -91,6 +91,26 @@ def test_the_thank_you_says_what_landed_from_the_title_never_the_description():
     assert landed("fix: x", "tests/test_x.py\n") == ""  # nothing to name: say nothing
 
 
+def test_the_greeter_runs_every_job_it_took_over_on_its_own_schedule():
+    # 12-11 structure audit: welcome, pr-desk, seats, stale-claims and feedback-followup became one robot. A job
+    # gated on a cron that isn't in the on: block would never run again, so each gate must name a real one.
+    import re
+    triggers = FLOW.split("\non:\n", 1)[1].split("\n\n", 1)[0]
+    crons = set(re.findall(r'- cron: "([^"]+)"', triggers))
+    jobs = dict(re.findall(r"\n  ([\w-]+):\n    if: ([^\n]+)", FLOW))
+    assert set(jobs) == {"first-issue", "pull-requests", "pr-desk", "feedback-followup", "seats", "stale-claims"}
+    for name, gate in jobs.items():
+        named = set(re.findall(r"github\.event\.schedule == '([^']+)'", gate))
+        assert named <= crons, name
+        if name not in ("first-issue", "pr-desk"):
+            assert named, name  # a scheduled job names its slot
+    flows = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+    assert not [f for f in ("pr-desk.yml", "seats.yml", "stale-claims.yml", "feedback-followup.yml")
+                if (flows / f).exists()]
+    hello = FLOW.split("\n  pr-desk:\n", 1)[0]  # hello and thanks never check anything out
+    assert "actions/checkout" not in hello and "ref:" not in FLOW
+
+
 if __name__ == "__main__":
     test_first_issue_hello_asks_once()
     test_only_fresh_merges_are_thanked()
