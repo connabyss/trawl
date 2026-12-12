@@ -107,6 +107,8 @@ def test_the_greeter_runs_every_job_it_took_over_on_its_own_schedule():
         if name != "first-issue":  # a hand start can pick one job, so recovering one never runs the others
             assert "inputs.job == 'all'" in gate and re.search(r"inputs\.job == '(?!all')[\w-]+'", gate), name
     assert "vars.SEATS_OFF != 'all'" in jobs["seats"]  # off means no clock read and no report either
+    # a hand start with no pick runs only the hello-and-thanks sweep, as welcome.yml did before it took the others over
+    assert re.search(r"job:\n(?:        [^\n]*\n)*?        default: hello-and-thanks\n", FLOW)
     flows = Path(__file__).resolve().parent.parent / ".github" / "workflows"
     assert not [f for f in ("pr-desk.yml", "seats.yml", "stale-claims.yml", "feedback-followup.yml")
                 if (flows / f).exists()]
