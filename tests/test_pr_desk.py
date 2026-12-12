@@ -419,6 +419,25 @@ def test_no_robot_note_once_a_maintainer_is_talking_to_them():
     assert [c for c in gh.said[31] if "Taken" in c["body"]] == []
 
 
+def test_a_maintainers_word_means_no_new_assignment_and_a_shared_one_stays():
+    # CodeRabbit on trawl PR 173: the desk assigned, then skipped its note because a maintainer had spoken, so no
+    # note recorded the assignment; and a second pull request with no note lost the shared one when the first closed
+    gh = FakeGH([pr()], {31: starter()})
+    gh.said[31] = [dict(OWNER_SAID, id=91)]
+    desk.sweep(gh, "connabyss", NOW)
+    assert gh.issues[31]["assignees"] == []
+    first, second = pr(), pr(n=8, created="2026-12-19T01:10:00Z")
+    gh = FakeGH([first], {31: starter()})
+    desk.sweep(gh, "connabyss", NOW)  # the first gets the desk's assignment and its note
+    gh.said[31].append(dict(OWNER_SAID, id=92, created_at="2026-12-19T01:30:00Z"))
+    gh.open = [first, second]
+    desk.sweep(gh, "connabyss", NOW)  # the second shares it, but the maintainer spoke: no note for it
+    first["state"], first["closed_at"] = "closed", "2026-12-19T12:00:00Z"
+    gh.open, gh.closed = [second], [first]
+    desk.sweep(gh, "connabyss", NOW + dt.timedelta(days=1))
+    assert gh.issues[31]["assignees"] == [{"login": "amy"}] and ("unassign", 31) not in gh.log
+
+
 def test_muted_robots_post_nothing_and_assign_nobody(monkeypatch):
     # CH 12-12 "ok mute": the Greeter sets ROBOTS_QUIET while robots stay quiet toward outside contributors
     monkeypatch.setenv("ROBOTS_QUIET", "true")

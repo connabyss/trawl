@@ -190,6 +190,12 @@ def their_other_claims(said, who, n):
     return [note for note in (still_claimed(said, m) for m in sorted(numbers - {n})) if note]
 
 
+def still_fixing(gh, who, ref, n):
+    """Whether who has another open pull request that fixes issue ref (one the desk may never have noted)."""
+    return any(p["number"] != n and p["user"]["login"] == who and ref in fix_refs(p.get("title"), p.get("body"))
+               for p in gh.pulls("open"))
+
+
 def friendly_check(gh, pr, owner, now):
     """One note at most. On a first pull request it goes inside the welcome bot's hello (which the welcome bot later
     edits into the thank-you), so a stranger sees one robot comment, not three (fluff audit 12-11)."""
@@ -251,7 +257,8 @@ def claims(gh, pr, state, now):
             if now - parse(pr["closed_at"]) < UNCLAIM_AFTER or issue.get("state") != "open":
                 continue  # give a fix landed another way time to close the issue; a closed issue needs no word
             if (who in [a["login"] for a in issue.get("assignees", [])] and ASSIGNED in active.get("body", "")
-                    and not their_other_claims(said, who, n)):  # their other pull request here keeps it
+                    and not their_other_claims(said, who, n)  # their other pull request here keeps it
+                    and not still_fixing(gh, who, ref, n)):  # so does one that got no note of its own
                 gh.unassign(ref, who)  # only an assignment the desk made: a maintainer's own stays
             # only this pull request's claim ends: someone else who said "I'll take this" here keeps theirs, so the
             # words stay clear of the stale-claims robot's "open to everyone again" (welcome_keeper reads that one)
@@ -263,14 +270,15 @@ def claims(gh, pr, state, now):
         assignees = [a["login"] for a in issue.get("assignees", [])]
         if any(a != who for a in assignees):
             continue  # someone else already has it: the desk never posts a second "Taken"
+        if maintainer_spoke(said, gh.repo.split("/")[0], pr["created_at"]):
+            continue  # a maintainer answered on the issue since this pull request opened: their word stands, and
+            # the desk makes no assignment it would have no note to take back (CodeRabbit, trawl PR 173)
         already = who in assignees
         made = not already and gh.assign(ref, who)
         # a second pull request for the same issue shares the desk's assignment, so it ends with the last one
         assigned = made or (already and any(ASSIGNED in c["body"] for c in their_other_claims(said, who, n)))
         if already and not assigned:
             continue  # a maintainer already gave it to them (and said so): a "Taken" note is only noise (bite 87)
-        if maintainer_spoke(said, gh.repo.split("/")[0], pr["created_at"]):
-            continue  # a maintainer answered on the issue since this pull request opened: their word stands
         try:
             gh.post(ref, f"{claim_mark(n) + (ASSIGNED if assigned else '')}\nTaken: @{who} is fixing this in #{n}. "
                          f"Looking for one of your own? The other [good first issues]"
