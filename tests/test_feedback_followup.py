@@ -1,5 +1,6 @@
 """Offline checks for .github/feedback_followup.py: made-up issues, no network."""
 import datetime as dt
+import os
 import importlib.util
 from pathlib import Path
 
@@ -76,6 +77,18 @@ def test_main_reacts_even_when_someone_else_already_put_eyes_on_a_report():
         os.environ.clear()
         os.environ.update(old[2])
     assert calls == [(("-X", "POST", "repos/r/issues/comments/99/reactions"), {"content": "eyes"})]
+
+
+def test_muted_robots_send_no_feedback_reminder():
+    old = os.environ.get("ROBOTS_QUIET")
+    os.environ["ROBOTS_QUIET"] = "true"
+    try:
+        assert ff.reminder(ISSUE, [c("Alice")], LATER) is None
+    finally:
+        if old is None:
+            os.environ.pop("ROBOTS_QUIET", None)
+        else:
+            os.environ["ROBOTS_QUIET"] = old
 
 
 if __name__ == "__main__":
