@@ -260,7 +260,8 @@ def claims(gh, pr, state, now):
             ours_now = who in [a["login"] for a in issue.get("assignees", [])] and ASSIGNED in active.get("body", "")
             heir = None
             if ours_now and not their_other_claims(said, who, n):  # their other pull request here keeps it
-                heir = still_fixing(gh, who, ref, n)  # so does one that got no note of its own: it inherits the
+                # so does one that got no note of its own (on a still-starter issue, as a new claim would be): it
+                heir = still_fixing(gh, who, ref, n) if starter else None  # inherits the
                 if not heir:  # desk's claim (hidden), so its own close later takes the assignment back
                     gh.unassign(ref, who)  # only an assignment the desk made: a maintainer's own stays
             # only this pull request's claim ends: someone else who said "I'll take this" here keeps theirs, so the
