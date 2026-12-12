@@ -225,8 +225,9 @@ Give your favorite model the terms and ask for the rule. [See the catches](https
 (plain Python and Trawl, no AI: [.github/fresh_catch.py](https://github.com/connabyss/trawl/blob/main/.github/fresh_catch.py)).
 
 **Out-fish the robot:** the night's best catch gets a [challenge issue](https://github.com/connabyss/trawl/issues?q=label%3Afresh-catch).
-Comment a Trawl program that prints its first 30 terms (only 20 are shown) in fewer tokens than the robot's answer
-key, and a robot judges it within minutes. The shortest lands on the Trophy Wall.
+Comment a Trawl program that prints its first 30 terms (only 20 are shown) in fewer tokens (every word, symbol,
+number or `."` text counts as one; `#` comments are free) than the robot's answer key, and a robot judges it within
+minutes. The shortest lands on the Trophy Wall.
 
 ## Tests
 
@@ -245,7 +246,7 @@ MIT. See [LICENSE](https://github.com/connabyss/trawl/blob/main/LICENSE).
 
 Also by me:
 
-- [Bite](https://github.com/connabyss/bite), a tool that checks whether the "fixed" in your recent commits is actually true.
-- [Past Forever](https://github.com/connabyss/past-forever), a language that runs infinite loops to the end in 10-adic arithmetic and proves each answer it prints.
+- [Bite](https://github.com/connabyss/bite), a tool that takes the fix out of each commit that says "fixed" and checks whether any test notices.
+- [Past Forever](https://github.com/connabyss/past-forever), a language for loops that never end: it tells you where their last digits end up, and proves each answer it prints.
 
 <sub>Read this in: [Tiếng Việt](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.vi.md) · [Español](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.es.md) · [简体中文](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.zh-CN.md) · [日本語](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.ja.md) · [Português (Brasil)](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.pt-BR.md) · [한국어](https://github.com/connabyss/trawl/blob/main/docs/i18n/README.ko.md)</sub>
