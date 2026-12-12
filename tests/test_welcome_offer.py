@@ -33,15 +33,15 @@ esac
 ISSUES = "415\tAdd the README in Indonesian\thttps://x/415\n31\tTidy the README badges\thttps://x/31\n"
 
 
-def thank(prs):
+def thank(prs, issues=ISSUES, title="fix: a thing"):
     with tempfile.TemporaryDirectory() as tmp:
         gh = Path(tmp) / "gh"
         gh.write_text(FAKE_GH, encoding="utf-8")
         gh.chmod(gh.stat().st_mode | stat.S_IEXEC)
         env = dict(os.environ, PATH=f"{tmp}{os.pathsep}{os.environ['PATH']}", REPO="connabyss/x", NAME="X",
                    OWNER_LOGIN="connabyss", EASY="E", RELEASE_NOTE="", PLAYGROUND="", PLAY_URL="", TREE="T",
-                   FAKE_OPEN=ISSUES, FAKE_PRS=prs)
-        script = FN + 'thanks_mark="<!-- welcome:merged -->"\nthank_you 7 amy 2026-12-02T01:00:00Z "fix: a thing" ""\n'
+                   FAKE_OPEN=issues, FAKE_PRS=prs, TITLE=title)
+        script = FN + 'thanks_mark="<!-- welcome:merged -->"\nthank_you 7 amy 2026-12-02T01:00:00Z "$TITLE" ""\n'
         return subprocess.run(["bash", "-c", script], env=env, check=True, capture_output=True, text=True).stdout
 
 
@@ -61,6 +61,20 @@ def test_a_starter_an_open_pull_request_already_fixes_is_not_offered():
     assert "x/415" not in out and "x/31" not in out and "[good first issues](E)" in out, out
 
 
+def test_sharing_only_the_projects_name_is_not_close_and_short_readme_offers_are_skipped():
+    # 12-12 (bite, after a pre-commit hook merged): "Translate Bite's short README ... is close to what you've done
+    # here" because both titles said the project's name. CH wants only full translations, so "short README" is skipped.
+    if sys.platform == "win32" or not shutil.which("bash"):
+        import pytest
+        pytest.skip("the workflow step is bash")  # reported as skipped, never as a pass
+    issues = ("253\tTranslate Trawl's short README into your language\thttps://x/253\n"
+              "204\tTry a new trick on Past Forever and Trawl\thttps://x/204\n")
+    out = thank("", issues, "feat: add Trawl and Past Forever live hook")
+    assert "x/253" not in out and "close to what you've done" not in out, out
+    assert "[Try a new trick on Past Forever and Trawl](https://x/204) is open, and nobody" in out, out
+
+
 if __name__ == "__main__":
     test_a_starter_an_open_pull_request_already_fixes_is_not_offered()
+    test_sharing_only_the_projects_name_is_not_close_and_short_readme_offers_are_skipped()
     print("ok: welcome offer check")
