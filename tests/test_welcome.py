@@ -104,6 +104,9 @@ def test_the_greeter_runs_every_job_it_took_over_on_its_own_schedule():
         assert named <= crons, name
         if name not in ("first-issue", "pr-desk"):
             assert named, name  # a scheduled job names its slot
+        if name != "first-issue":  # a hand start can pick one job, so recovering one never runs the others
+            assert "inputs.job == 'all'" in gate and re.search(r"inputs\.job == '(?!all')[\w-]+'", gate), name
+    assert "vars.SEATS_OFF != 'all'" in jobs["seats"]  # off means no clock read and no report either
     flows = Path(__file__).resolve().parent.parent / ".github" / "workflows"
     assert not [f for f in ("pr-desk.yml", "seats.yml", "stale-claims.yml", "feedback-followup.yml")
                 if (flows / f).exists()]
