@@ -191,9 +191,10 @@ def their_other_claims(said, who, n):
 
 
 def still_fixing(gh, who, ref, n):
-    """Whether who has another open pull request that fixes issue ref (one the desk may never have noted)."""
-    return any(p["number"] != n and p["user"]["login"] == who and ref in fix_refs(p.get("title"), p.get("body"))
-               for p in gh.pulls("open"))
+    """The number of who's other open pull request that fixes issue ref (one the desk may never have noted), or
+    None."""
+    return next((p["number"] for p in gh.pulls("open") if p["number"] != n and p["user"]["login"] == who
+                 and ref in fix_refs(p.get("title"), p.get("body"))), None)
 
 
 def friendly_check(gh, pr, owner, now):
@@ -256,14 +257,16 @@ def claims(gh, pr, state, now):
                 continue  # a merge closes the issue by itself; we only take back a claim we made
             if now - parse(pr["closed_at"]) < UNCLAIM_AFTER or issue.get("state") != "open":
                 continue  # give a fix landed another way time to close the issue; a closed issue needs no word
-            if (who in [a["login"] for a in issue.get("assignees", [])] and ASSIGNED in active.get("body", "")
-                    and not their_other_claims(said, who, n)  # their other pull request here keeps it
-                    and not still_fixing(gh, who, ref, n)):  # so does one that got no note of its own
-                gh.unassign(ref, who)  # only an assignment the desk made: a maintainer's own stays
+            ours_now = who in [a["login"] for a in issue.get("assignees", [])] and ASSIGNED in active.get("body", "")
+            heir = None
+            if ours_now and not their_other_claims(said, who, n):  # their other pull request here keeps it
+                heir = still_fixing(gh, who, ref, n)  # so does one that got no note of its own: it inherits the
+                if not heir:  # desk's claim (hidden), so its own close later takes the assignment back
+                    gh.unassign(ref, who)  # only an assignment the desk made: a maintainer's own stays
             # only this pull request's claim ends: someone else who said "I'll take this" here keeps theirs, so the
             # words stay clear of the stale-claims robot's "open to everyone again" (welcome_keeper reads that one)
-            gh.post(ref, f"{unclaim_mark(n)}\nPull request #{n} closed without merging, so its claim on this "
-                         f"issue is lifted.")
+            gh.post(ref, f"{unclaim_mark(n)}" + (f"{claim_mark(heir)}{ASSIGNED}" if heir else "")
+                    + f"\nPull request #{n} closed without merging, so its claim on this issue is lifted.")
             continue
         if active or issue.get("state") != "open":
             continue

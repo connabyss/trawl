@@ -436,6 +436,10 @@ def test_a_maintainers_word_means_no_new_assignment_and_a_shared_one_stays():
     gh.open, gh.closed = [second], [first]
     desk.sweep(gh, "connabyss", NOW + dt.timedelta(days=1))
     assert gh.issues[31]["assignees"] == [{"login": "amy"}] and ("unassign", 31) not in gh.log
+    second["state"], second["closed_at"] = "closed", "2026-12-20T12:00:00Z"  # then the second closes too
+    gh.open, gh.closed = [], [first, second]
+    desk.sweep(gh, "connabyss", NOW + dt.timedelta(days=1))
+    assert gh.issues[31]["assignees"] == [] and ("unassign", 31) in gh.log  # the desk's assignment ends with it
 
 
 def test_muted_robots_post_nothing_and_assign_nobody(monkeypatch):
