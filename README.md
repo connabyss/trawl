@@ -10,6 +10,38 @@ Integer sequences that didn't exist yesterday. Every night a GitHub Action has [
 
 Nobody has out-fished the robot yet. [Be the first](https://github.com/connabyss/trawl/issues?q=label%3Afresh-catch+is%3Aopen).
 
+## 2026-12-12
+
+**2026-12-12-1**: 5, 11, 29, 59, 101, 131, 149, 203, 245, 299, 365, 419, 485, 539, 605, 659, 701, 731, 773, 827, ...
+
+Closest in the OEIS: its first 7 terms appear in a row in [A107135](https://oeis.org/A107135), then it splits off ([search it yourself](https://oeis.org/search?q=5,11,29,59,101,131,149,203)). Answer key (22 tokens): [2026-12-12-1.trawl](catches/2026-12-12-1.trawl)
+
+<details><summary>The rule (spoiler)</summary>
+
+Start at 5, then x becomes x + 6 times the digit sum of x in base 5.
+
+</details>
+
+**2026-12-12-2**: 7, 9, 18, 27, 36, 45, 54, 56, 63, 70, 72, 79, 81, 90, 99, 108, 117, 126, 133, 142, ...
+
+Closest in the OEIS: its first 7 terms appear in a row in [A029803](https://oeis.org/A029803), then it splits off ([search it yourself](https://oeis.org/search?q=7,9,18,27,36,45,54,56)). Answer key (37 tokens): [2026-12-12-2.trawl](catches/2026-12-12-2.trawl)
+
+<details><summary>The rule (spoiler)</summary>
+
+The numbers n >= 1 where the alternating digit sum of n in base 8 is a multiple of 7.
+
+</details>
+
+**2026-12-12-3**: 1, 4, 7, 13, 16, 25, 37, 58, 67, 73, 85, 97, 118, 124, 127, 133, 142, 178, 184, 202, ...
+
+Closest in the OEIS: its first 6 terms appear in a row in [A048297](https://oeis.org/A048297), then it splits off ([search it yourself](https://oeis.org/search?q=1,4,7,13,16,25,37,58)). Answer key (38 tokens): [2026-12-12-3.trawl](catches/2026-12-12-3.trawl)
+
+<details><summary>The rule (spoiler)</summary>
+
+The numbers n >= 1 where n plus the square of its digit sum in base 4 is prime.
+
+</details>
+
 ## 2026-12-11
 
 **2026-12-11-1**: 9, 18, 27, 36, 45, 54, 63, 71, 72, 81, 90, 99, 108, 117, 126, 134, 143, 144, 153, 162, ...

@@ -1,0 +1,7 @@
+# Fresh Catch 2026-12-12-1: start at 5, then x becomes x + 6 times the digit sum of x in base 5.
+# Made by Trawl on 2026-12-12. No 8 terms in a row of it were anywhere in the OEIS that day
+# (checked against all 402,641 entries of oeis.org/stripped.gz, sha256 5070a3ef85f5).
+# Closest thing in the OEIS: its first 7 terms appear in a row in A107135, then it splits off.
+# Run it: pip install trawl-lang, then trawl run 2026-12-12-1.trawl
+: step dup 5 digsum 6 * + ;
+5 20 [ swap dup . step swap 1 - ] drop drop

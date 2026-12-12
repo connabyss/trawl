@@ -1,0 +1,8 @@
+# Fresh Catch 2026-12-12-3: the numbers n >= 1 where n plus the square of its digit sum in base 4 is prime.
+# Made by Trawl on 2026-12-12. No 8 terms in a row of it were anywhere in the OEIS that day
+# (checked against all 402,641 entries of oeis.org/stripped.gz, sha256 5070a3ef85f5).
+# Closest thing in the OEIS: its first 6 terms appear in a row in A048297, then it splits off.
+# Run it: pip install trawl-lang, then trawl run 2026-12-12-3.trawl
+: ok dup 4 digsum dup * + prime ;
+0 1 bury
+1 1 [ drop dup ok if dup . 1 dig 1 + 1 bury then 1 + 1 dig 20 < ] drop drop
