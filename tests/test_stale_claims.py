@@ -138,6 +138,11 @@ class _Patch:
         setattr(obj, name, value)
 
 
+def test_the_footer_names_the_robot_a_stranger_can_find():
+    # 12-11: the stale-claims workflow became the Greeter, so the old name would point at nothing
+    assert "stale-claims workflow" not in sc.FOOTER and "greeter" in sc.FOOTER
+
+
 if __name__ == "__main__":
     import inspect
     for name, fn in list(globals().items()):
